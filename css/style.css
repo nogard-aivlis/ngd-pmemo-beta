@@ -1318,3 +1318,6 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .pv-hint { display: block; margin: 2px 2px 8px; }
 .pv-btns { margin: 8px 0 4px; }
 .pv-fallback .tk-copy-text { width: 100%; margin-top: 4px; }
+
+/* ---------- 計測卓：座らせるプレイヤーを選ぶシートのタブ（v1.64.0〜） ---------- */
+.tk-pp-tabs { padding-left: 0; padding-right: 0; margin-bottom: 6px; }

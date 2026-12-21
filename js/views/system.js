@@ -69,7 +69,7 @@ export function openSystem() {
     </div>
     <div class="sys-group">
       <div class="sys-row sys-row-static">
-        <span>日付の切り替え時刻<small>同卓★のリセットと履歴の日付区切り</small></span>
+        <span>日付の切り替え時刻<small>計測卓と履歴の日付区切り</small></span>
         <div class="stepper">
           <button data-act="hour" data-v="-1" aria-label="早く">−</button>
           <span class="stepper-val">${state.settings.dayStartHour}:00</span>

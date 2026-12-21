@@ -1,7 +1,7 @@
 // 計測卓の画面：卓のまわりに席を並べ、タップでプリフロップの最初のアクションを入れて「次へ」で数える
 // 計算と卓の操作は js/track.js
-import { state, commit, findPlayer, isSeated, affName, markSize, isPrivAff } from '../store.js';
-import { esc, fmtRatio, rateLabel, compareRate, rakeLines } from '../format.js';
+import { state, commit, findPlayer, isSeated, affName, markSize, isPrivAff, isRegAff, isFixedAff } from '../store.js';
+import { esc, fmtRatio, rateLabel, compareRate, rakeLines, dayLabel } from '../format.js';
 import { cardHTML, comboHandHTML } from '../cards.js';
 import { icon, dealerSVG } from '../icons.js';
 import { openSheet, toast, confirmDialog, pushLayer, dropLayer } from '../ui.js';
@@ -430,7 +430,64 @@ function freePlayers(t, seatedOnly) {
   const at = new Set(t.seats.filter((s) => s?.kind === 'player').map((s) => s.id));
   return state.players.filter((p) => !at.has(p.id) && (!seatedOnly || isSeated(p))).sort((a, b) => collator.compare(a.name, b.name));
 }
-const playerRow = (p) => ({ v: `p:${p.id}`, html: `${isSeated(p) ? '<b class="pp-star">★</b>' : ''}${esc(p.name)}`, sub: p.affiliationIds.map(affName).join('・') });
+const playerRow = (p) => ({ v: `p:${p.id}`, html: esc(p.name), sub: p.affiliationIds.map(affName).join('・') }); // ★の印は v1.64.0 でなくした
+
+/**
+ * 座らせるプレイヤーを選ぶシート（v1.64.0〜。ユーザー指定）：タブ「全て」「登録してある店舗…」「REG」「履歴」
+ * 店舗のタブ＝店舗・レート・レーキの組がある所属と、今の卓の店舗（REG・プライベートは除く。AI 判断）。最初は今の卓の店舗のタブ（なければ全て。AI 判断）
+ * 履歴＝一覧の履歴タブと同じ記録（計測卓に座らせた日。90日分）を新しい日付から。cands：選べるプレイヤー、onPick('p:id')
+ */
+function pickPlayerSheet(t, { title, sub = '', hint = '', cands, onPick }) {
+  const sh = tableShop(t);
+  const shops = state.affiliations.filter((a) => !isFixedAff(a) && (state.rakeSets.some((e) => e.affId === a.id) || sh?.aff.id === a.id));
+  const reg = state.affiliations.find(isRegAff);
+  const tabs = [{ id: 'all', label: '全て' }, ...shops.map((a) => ({ id: `aff:${a.id}`, label: a.name })), ...(reg ? [{ id: `aff:${reg.id}`, label: reg.name }] : []), { id: 'hist', label: '履歴' }];
+  let tab = sh && tabs.some((x) => x.id === `aff:${sh.aff.id}`) ? `aff:${sh.aff.id}` : 'all';
+  const ids = new Set(cands.map((p) => p.id));
+  const rowHTML = (p) => `<button class="pick-row tk-m-row" data-v="p:${esc(p.id)}"><span class="pick-name">${esc(p.name)}</span><span class="pp-aff">${esc(p.affiliationIds.map(affName).join('・'))}</span></button>`;
+  const none = (msg) => `<div class="hint pick-empty">${msg}</div>`;
+  const body = () => {
+    if (tab === 'hist') {
+      const byDay = new Map();
+      const hist = [...state.history].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : (b.at || 0) - (a.at || 0)));
+      for (const h of hist) {
+        if (!ids.has(h.playerId)) continue;
+        if (!byDay.has(h.day)) byDay.set(h.day, []);
+        const arr = byDay.get(h.day);
+        if (!arr.includes(h.playerId)) arr.push(h.playerId);
+      }
+      if (!byDay.size) return none('履歴がありません');
+      return [...byDay].map(([day, pids]) => `<div class="tk-m-sep">${esc(dayLabel(day))}</div>${pids.map((id) => rowHTML(findPlayer(id))).join('')}`).join('');
+    }
+    const list = tab === 'all' ? cands : cands.filter((p) => p.affiliationIds.includes(tab.slice(4)));
+    return list.length ? list.map(rowHTML).join('') : none('該当するプレイヤーがいません');
+  };
+  openSheet({
+    cls: 'tk-side',
+    render(el, close) {
+      const draw = () => {
+        el.innerHTML = `
+          <div class="sheet-grip"></div>
+          <div class="tk-m-headrow"><h2 class="sheet-title">${esc(title)}${sub ? `<small class="tk-m-sub">${esc(sub)}</small>` : ''}</h2></div>
+          ${hint ? `<small class="hint tk-m-hint">${esc(hint)}</small>` : ''}
+          <nav class="tabs tk-pp-tabs">${tabs.map((x) => `<button class="tab ${x.id === tab ? 'active' : ''}" data-tab="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</nav>
+          <div class="pick-list tk-m-list tk-pp-list">${body()}</div>
+          <button class="btn btn-block" data-act="close">やめる</button>`;
+        el.querySelector('.tk-pp-tabs .tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      };
+      draw();
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-act="close"]')) { close(); return; }
+        const tb = e.target.closest('[data-tab]');
+        if (tb) { tab = tb.dataset.tab; draw(); return; }
+        const b = e.target.closest('[data-v]');
+        if (!b) return;
+        close();
+        onPick(b.dataset.v);
+      });
+    },
+  });
+}
 
 /** 今の時刻「21:35」（v55〜。卓の左上） */
 const clockText = () => { const d = new Date(); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -754,19 +811,20 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
         if (!plain && isTmp(t, s)) { openConfirm({ aid: s.aid, ...confirmOpts }); return; }
         const btnRow = t.button === i ? [] : [{ v: 'button', label: s && !s.away ? 'ここをボタンにする' : 'ここをボタンにする（デッドボタン）' }];
         if (!s) {
+          // 今日この卓に座った人（今は座っていない人）を先に。ほかは「プレイヤーから選ぶ」（タブ付き。v1.64.0〜）
           const seated = freePlayers(t, true);
-          const others = freePlayers(t, false).filter((p) => !isSeated(p));
+          const free = freePlayers(t, false);
           const rows = [
             { sep: '座らせる' },
             ...seated.map(playerRow),
             ...(t.seats.some((x) => x?.kind === 'me') ? [] : [{ v: 'me', label: myLabel(), cls: 'tk-m-me' }]),
             { v: 'anon', label: '名前なし（あとで登録できます）' },
             { v: 'new', label: '新しく登録して座らせる' },
-            ...(others.length ? [{ v: 'others', label: '同卓者以外から選ぶ' }] : []),
+            ...(free.length ? [{ v: 'others', label: 'プレイヤーから選ぶ（店舗・REG・履歴）' }] : []),
             { sep: 'ボタン' },
             ...btnRow,
           ];
-          pickSheet({ title: `${i + 1}番の席`, sub: '空席', hint: seated.length ? '' : '同卓（★）のプレイヤーがいないので、下から選んでください', rows, onPick: (v) => onEmptyPick(i, v) });
+          pickSheet({ title: `${i + 1}番の席`, sub: '空席', rows, onPick: (v) => onEmptyPick(i, v) });
           return;
         }
         const rows = [
@@ -808,7 +866,7 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
           return;
         }
         if (v === 'others') {
-          pickSheet({ title: `${i + 1}番の席に座らせる`, sub: '同卓者以外', rows: freePlayers(t, false).filter((p) => !isSeated(p)).map(playerRow), onPick: (pv) => onEmptyPick(i, pv) });
+          pickPlayerSheet(t, { title: `${i + 1}番の席に座らせる`, cands: freePlayers(t, false), onPick: (pv) => onEmptyPick(i, pv) });
         }
       };
 
@@ -835,9 +893,9 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
         }
         if (v === 'attach' && s.kind === 'anon') {
           const aid = s.aid;
-          pickSheet({
+          pickPlayerSheet(t, {
             title: '付け替えるプレイヤー', sub: `${i + 1}番の名前なしの人`, hint: 'この人の計測と HH は、選んだプレイヤーに足されます',
-            rows: freePlayers(t, false).map(playerRow),
+            cands: freePlayers(t, false),
             onPick: (pv) => { anonToPlayer(ensureTable(), aid, pv.slice(2)); save(); },
           });
         }
