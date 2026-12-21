@@ -1321,3 +1321,6 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 
 /* ---------- 計測卓：座らせるプレイヤーを選ぶシートのタブ（v1.64.0〜） ---------- */
 .tk-pp-tabs { padding-left: 0; padding-right: 0; margin-bottom: 6px; }
+
+/* ---------- 一覧：同卓者・そのほかの見出し（v1.64.2〜。14px・太字・白・左に緑の線。ユーザーが選択） ---------- */
+.day-sep.pl-sep { font-size: 14px; font-weight: 800; color: #e6e9ee; border-left: 4px solid var(--accent); padding-left: 8px; margin-left: 0; }

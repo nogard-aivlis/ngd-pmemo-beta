@@ -433,13 +433,14 @@ function freePlayers(t, seatedOnly) {
 const playerRow = (p) => ({ v: `p:${p.id}`, html: esc(p.name), sub: p.affiliationIds.map(affName).join('・') }); // ★の印は v1.64.0 でなくした
 
 /**
- * 座らせるプレイヤーを選ぶシート（v1.64.0〜。ユーザー指定）：タブ「全て」「登録してある店舗…」「REG」「履歴」
- * 店舗のタブ＝店舗・レート・レーキの組がある所属と、今の卓の店舗（REG・プライベートは除く。AI 判断）。最初は今の卓の店舗のタブ（なければ全て。AI 判断）
+ * 座らせるプレイヤーを選ぶシート（v1.64.0〜。ユーザー指定）：タブ「全て」「所属…」「REG」「履歴」
+ * 所属のタブ＝プライベート・REG 以外の所属全部（レーキの組がなくても出す。v1.64.2〜 ユーザー指定。v1.64.1 は組がある所属だけだった）。
+ * 並びは所属の順、REG は所属の後。最初は今の卓の店舗のタブ（なければ全て。AI 判断）
  * 履歴＝一覧の履歴タブと同じ記録（計測卓に座らせた日。90日分）を新しい日付から。cands：選べるプレイヤー、onPick('p:id')
  */
 function pickPlayerSheet(t, { title, sub = '', hint = '', cands, onPick }) {
   const sh = tableShop(t);
-  const shops = state.affiliations.filter((a) => !isFixedAff(a) && (state.rakeSets.some((e) => e.affId === a.id) || sh?.aff.id === a.id));
+  const shops = state.affiliations.filter((a) => !isFixedAff(a));
   const reg = state.affiliations.find(isRegAff);
   const tabs = [{ id: 'all', label: '全て' }, ...shops.map((a) => ({ id: `aff:${a.id}`, label: a.name })), ...(reg ? [{ id: `aff:${reg.id}`, label: reg.name }] : []), { id: 'hist', label: '履歴' }];
   let tab = sh && tabs.some((x) => x.id === `aff:${sh.aff.id}`) ? `aff:${sh.aff.id}` : 'all';
@@ -820,7 +821,7 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
             ...(t.seats.some((x) => x?.kind === 'me') ? [] : [{ v: 'me', label: myLabel(), cls: 'tk-m-me' }]),
             { v: 'anon', label: '名前なし（あとで登録できます）' },
             { v: 'new', label: '新しく登録して座らせる' },
-            ...(free.length ? [{ v: 'others', label: 'プレイヤーから選ぶ（店舗・REG・履歴）' }] : []),
+            ...(free.length ? [{ v: 'others', label: 'プレイヤーから選ぶ' }] : []),
             { sep: 'ボタン' },
             ...btnRow,
           ];

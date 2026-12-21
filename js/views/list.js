@@ -216,7 +216,7 @@ function compactItemHTML(p, selectedId) {
 
 /**
  * 今計測卓に座っている人（一時離席も）を一番上に（v1.64.0〜。同卓タブの代わり。ユーザー指定）
- * 全て・所属のタブ。座っている人は席の番号順、見出し「計測卓に座っている人」「そのほか」で分ける（AI 判断）。卓に誰もいなければ今まで通り
+ * 全て・所属のタブ。座っている人は席の番号順、見出し「同卓者」（v1.64.2〜 ユーザー指定）「そのほか」で分ける（AI 判断）。卓に誰もいなければ今まで通り
  */
 function tableIds() {
   const t = state.table;
@@ -228,8 +228,8 @@ function withTableFirst(list, item) {
   const at = ids.map((id) => list.find((p) => p.id === id)).filter(Boolean);
   if (!at.length) return list.map(item).join('');
   const rest = list.filter((p) => !ids.includes(p.id));
-  return `<div class="day-sep pl-sep-tk"><span>計測卓に座っている人</span><em>${at.length}人</em></div>${at.map(item).join('')}`
-    + (rest.length ? `<div class="day-sep"><span>そのほか</span><em>${rest.length}人</em></div>${rest.map(item).join('')}` : '');
+  return `<div class="day-sep pl-sep pl-sep-tk"><span>同卓者</span><em>${at.length}人</em></div>${at.map(item).join('')}`
+    + (rest.length ? `<div class="day-sep pl-sep"><span>そのほか</span><em>${rest.length}人</em></div>${rest.map(item).join('')}` : '');
 }
 
 /** 更新順：最終更新の日付ごとに区切る（0時で日付が変わる） */
