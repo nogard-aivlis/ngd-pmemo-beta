@@ -126,9 +126,11 @@ function pickSheet({ title, sub = '', head = '', hint = '', rows, onPick, onTitl
         // 名前の右：ハンドを記録の欄（v56〜。ユーザー指定）
         + (onCards ? `<button class="tk-m-cards" data-act="t-cards" aria-label="ハンドを記録">${cardHTML(null)}${cardHTML(null)}</button>` : '');
       // 右上：画像で保存（v57〜）・レンジ表・編集（v56〜。プレイヤーだけ）
-      const tools = onEdit || onRange || onImage ? `<div class="tk-m-tools">
+      // 小さな統合レンジ表が出ているときは、それを押せばレンジ表へ行けるので格子のアイコンは出さない（v1.65.0〜。ユーザー指定）
+      const range = onRange && !head.includes('data-act="t-rg-all"');
+      const tools = onEdit || range || onImage ? `<div class="tk-m-tools">
           ${onImage ? `<button class="tk-m-tool" data-act="t-image" aria-label="画像で保存">${icon.image}</button>` : ''}
-          ${onRange ? `<button class="tk-m-tool" data-act="t-range" aria-label="レンジ表">${icon.range}</button>` : ''}
+          ${range ? `<button class="tk-m-tool" data-act="t-range" aria-label="レンジ表">${icon.range}</button>` : ''}
           ${onEdit ? `<button class="tk-m-tool" data-act="t-edit" aria-label="編集">${icon.pen}</button>` : ''}</div>` : '';
       el.innerHTML = `
         <div class="sheet-grip"></div>

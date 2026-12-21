@@ -1380,3 +1380,8 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .sys-tkc-sample { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 14px 12px; margin: 0 10px 10px; border-radius: 12px; background: radial-gradient(var(--tk-felt-1), var(--tk-felt-2)); }
 .sys-tkc-sample .tk-seat { position: relative; transform: none; flex: none; }
 .sys-tkc-sample .tk-dealer { width: 52px; height: 52px; }
+
+/* ---------- 計測卓の長押しメニュー：名前を大きく・ボタンの形に（v1.65.0〜。押すと詳細。ユーザーが C 案を選択） ---------- */
+.tk-m-name { font-size: 21px; font-weight: 800; text-decoration: none; padding: 5px 8px 5px 12px; min-height: 42px; border-radius: 10px; background: var(--surface2); border: 1px solid #5a6678; }
+.tk-m-name svg { width: 20px; height: 20px; margin-left: 2px; }
+.tk-m-name:active { transform: scale(.97); }
