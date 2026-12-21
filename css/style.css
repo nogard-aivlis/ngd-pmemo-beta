@@ -1289,9 +1289,16 @@ label.sys-row:active { background: var(--surface2); }
 .hist-v { font-size: 15px; font-weight: 800; }
 .hist-date { color: var(--muted); font-size: 12.5px; }
 .hist-tog { margin-left: auto; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 14px; background: var(--surface2); border: 1px solid #5a6678; }
-.hist-ul { display: none; margin: 0; padding: 8px 12px 10px 28px; font-size: 13.5px; line-height: 1.6; }
-.hist-item.open .hist-ul { display: block; }
-.hist-ul li + li { margin-top: 3px; }
+/* 中身は【場所】ごとの見出し（緑の太字）と箇条書き（少し小さく灰色寄り）、【】ごとに細い線（v1.64.4〜。ユーザーが B 案を選択。内容が1つの【】も同じ形） */
+.hist-body { display: none; padding: 8px 12px 10px; font-size: 13px; line-height: 1.6; }
+.hist-item.open .hist-body { display: block; }
+.hist-g + .hist-g { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.hist-place { display: block; font-weight: 800; color: var(--accent); }
+.hist-ul { margin: 0; padding: 0 0 0 1.5em; list-style: none; color: #cfd5de; }
+.hist-ul li { position: relative; }
+.hist-ul li::before { content: "・"; position: absolute; left: -1.2em; }
+.hist-ul li + li { margin-top: 1px; }
+.hist-g.is-plain p { margin: 0; }
 /* ポップアップ：計測卓（広い画面の右）の上にも、画面全体の真ん中に出す */
 body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .overlay.wn-overlay { z-index: 60; }

@@ -37,9 +37,30 @@ const fmtDate = (d) => {
   const [y, m, dd] = String(d || '').split('-').map(Number);
   return y && m && dd ? `${y}/${m}/${dd}` : '';
 };
+/**
+ * 項目を【場所】ごとにまとめる（v1.64.4〜。ユーザー指定）。
+ * データは今まで通り文字の配列で、1つの内容が1つの文字「【場所】内容」。同じ【】のものは、最初に出てきた位置に並べる。
+ * 【】のない文字は場所なし（place = ''）として、そのまま1行で出す。
+ * データの形を変えないので、古い版のコード（v1.64.0〜v1.64.3）が新しい履歴を読んでも「【場所】内容」が1行ずつ出るだけで壊れない
+ */
+export function groupItems(items) {
+  const out = [];
+  const at = new Map();
+  for (const t of items || []) {
+    const m = String(t).match(/^【([^】]*)】\s*([\s\S]*)$/);
+    if (!m) { out.push({ place: '', texts: [String(t)] }); continue; }
+    const [, place, text] = m;
+    if (!at.has(place)) { at.set(place, out.length); out.push({ place, texts: [] }); }
+    out[at.get(place)].texts.push(text);
+  }
+  return out;
+}
+const groupHTML = (g) => (g.place
+  ? `<div class="hist-g${g.texts.length === 1 ? ' is-one' : ''}"><b class="hist-place">【${esc(g.place)}】</b><ul class="hist-ul">${g.texts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`
+  : `<div class="hist-g is-plain"><p>${esc(g.texts[0])}</p></div>`);
 const histItem = (e, open) => `<section class="hist-item${open ? ' open' : ''}">
   <button class="hist-head" data-hist-tog aria-expanded="${open}"><b class="hist-v">${esc(e.v)}</b><span class="hist-date">${fmtDate(e.date)}</span><i class="hist-tog" aria-hidden="true">${open ? '−' : '＋'}</i></button>
-  <ul class="hist-ul">${(e.items || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+  <div class="hist-body">${groupItems(e.items).map(groupHTML).join('')}</div>
 </section>`;
 
 /** 履歴（新しい順。最新から open 個は開いておく） */
