@@ -12,8 +12,23 @@ const SEEN_KEY = lsKey('pmemo-seen-ver'); // テスト用アプリは beta:pmemo
 const getLS = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const setLS = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 保存できなくても動作は続ける */ } };
 
-/** 'v64' → 64 */
-export const verNum = (v) => Number(String(v || '').replace(/^v/, '')) || 0;
+/**
+ * バージョン 'v1.64.0'（vX.Y.Z。X＝メイン、Y＝本番の更新ごと、Z＝テスト用の更新ごと。ユーザー指定）→ [1, 64, 0]
+ * 古い形 'v64'（v63 までと、v64 の開発中）は [1, 64, 0] とみなす。読めなければ [0, 0, 0]
+ */
+export const parseVer = (v) => {
+  const m = String(v || '').match(/^v(\d+)(?:\.(\d+))?(?:\.(\d+))?$/);
+  if (!m) return [0, 0, 0];
+  return m[2] === undefined ? [1, Number(m[1]), 0] : [Number(m[1]), Number(m[2]), Number(m[3] || 0)];
+};
+/** a が b より新しければ正、同じなら 0、古ければ負 */
+export const cmpVer = (a, b) => {
+  const x = parseVer(a), y = parseVer(b);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+};
+// X.Y が同じか（テスト用の更新 Z だけ違う）
+const sameXY = (a, b) => { const x = parseVer(a), y = parseVer(b); return x[0] === y[0] && x[1] === y[1]; };
 // 最新からいくつ開いておくか（それより前は見出しだけ。＋で開く。ユーザー指定）
 export const HIST_OPEN = 5;
 
@@ -80,11 +95,12 @@ function showNews(list, { title, sub, reload = false, warn = '' }) {
  * データもなければ（初めて使う）出さずに今のバージョンを見たことにする（AI 判断）
  */
 export function checkWhatsNew() {
-  const cur = verNum(APP_VERSION);
   const seen = getLS(SEEN_KEY);
-  if (seen && verNum(seen) >= cur) return;
-  const from = seen ? verNum(seen) : hadSaved ? cur - 1 : cur;
-  const list = CHANGELOG.filter((e) => verNum(e.v) > from && verNum(e.v) <= cur);
+  if (seen && cmpVer(seen, APP_VERSION) >= 0) return;
+  const upTo = (e) => cmpVer(e.v, APP_VERSION) <= 0;
+  const list = seen ? CHANGELOG.filter((e) => cmpVer(e.v, seen) > 0 && upTo(e))
+    : hadSaved ? CHANGELOG.filter((e) => sameXY(e.v, APP_VERSION) && upTo(e)) // 今のバージョン（X.Y）の分だけ
+      : [];
   setLS(SEEN_KEY, APP_VERSION);
   if (!list.length) return;
   showNews(list, { title: `${APP_VERSION} に更新しました`, sub: '更新した箇所' });
@@ -117,8 +133,7 @@ export function watchUpdates() {
     if (!had) { had = true; return; }
     try {
       const m = await import(`./changelog.js?u=${Date.now()}`);
-      const cur = verNum(APP_VERSION);
-      const list = (m.CHANGELOG || []).filter((e) => verNum(e.v) > cur);
+      const list = (m.CHANGELOG || []).filter((e) => cmpVer(e.v, APP_VERSION) > 0);
       if (!list.length) return;
       setLS(SEEN_KEY, list[0].v); // 開き直した後にもう一度出さない
       showNews(list, { title: `${list[0].v} が届きました`, sub: '開き直すと新しいバージョンになります', reload: true, warn: await reloadWarn() });

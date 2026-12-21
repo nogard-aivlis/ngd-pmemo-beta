@@ -1,12 +1,12 @@
 // オフライン対応：アプリのファイルを端末に保存しておく
 // 更新時は VERSION を変える（変えなくても、次回起動時に裏で最新に入れ替わる）
-const VERSION = 'v64'; // js/version.js の APP_VERSION と同じにする
+const VERSION = 'v1.64.0'; // js/version.js の APP_VERSION と同じにする
 // 配信先（js/channel.js と同じ。テスト用アプリは tools/publish-beta.sh が 'beta' に書き換える。v64〜）
 const CHANNEL = 'beta';
 // 本番 ngd-pmemo-v64 ／ テスト用 ngd-pmemo-beta-v64（同じドメインなので、お互いのキャッシュを消さないよう名前の形を分ける）
 const CACHE_PREFIX = CHANNEL === 'beta' ? 'ngd-pmemo-beta-' : 'ngd-pmemo-';
 const CACHE = `${CACHE_PREFIX}${VERSION}`;
-const OWN_CACHE = new RegExp(`^${CACHE_PREFIX}v\\d+$`);
+const OWN_CACHE = new RegExp(`^${CACHE_PREFIX}v\\d+(\\.\\d+)*$`); // ngd-pmemo-v63 も ngd-pmemo-v1.64.0 も
 // 文字認識のライブラリ・学習データ（vendor/。約9MB）は別のキャッシュに、初めて使ったときに保存する
 // アプリを更新しても消さない（中身を入れ替えるときは vendor のフォルダ名とこの名前を変える）
 const OCR_CACHE = 'pmemo-ocr-5.1.1';
@@ -135,3 +135,5 @@ self.addEventListener('notificationclick', (e) => {
     }),
   );
 });
+
+// テスト用の配信：12/21 14:23

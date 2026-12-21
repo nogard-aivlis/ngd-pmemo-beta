@@ -3,6 +3,8 @@
 // 本番とテスト用は同じドメイン（github.io）の上にあるので、端末に保存する場所・名前を分ける（テスト用は本番のデータに書き込まない）
 export const CHANNEL = 'beta';
 export const IS_BETA = CHANNEL === 'beta';
+// テスト用に配信した日時（tools/publish-beta.sh が書き込む。同じバージョンで何度も配信するので、どの配信かを見分ける）
+export const BUILD = '12/21 14:23';
 
 // IndexedDB の名前（本番の名前は変えない）
 export const PROD_DB_NAME = 'poker-memo';

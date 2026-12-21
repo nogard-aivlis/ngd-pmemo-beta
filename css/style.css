@@ -1309,3 +1309,12 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .beta-badge { display: inline-grid; place-items: center; margin-left: 6px; padding: 0 7px; height: 20px; border-radius: 10px; background: #ff8a1f; color: #111; font-size: 13px; font-weight: 900; vertical-align: 3px; letter-spacing: 0; }
 .sys-beta { border-color: #ff8a1f; }
 .sys-beta .sys-row-static > span { color: #ffb26b; font-weight: 700; }
+
+/* ---------- システムの「プライベート卓」タブ（v1.64.0〜） ---------- */
+.pv-days { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.pv-wrap { margin-bottom: 6px; }
+.pv-table .tk-dl-name { padding-left: 10px; max-width: 11em; }
+.pv-table tr.pv-me td.tk-dl-name { color: var(--accent, #7cc4ff); }
+.pv-hint { display: block; margin: 2px 2px 8px; }
+.pv-btns { margin: 8px 0 4px; }
+.pv-fallback .tk-copy-text { width: 100%; margin-top: 4px; }

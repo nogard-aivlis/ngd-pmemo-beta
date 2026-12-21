@@ -1,5 +1,5 @@
 // プレイヤー一覧画面
-import { state, isSeated, affName, tagName, findPlayer, ymd, tbSide, fadeBefore, handsMax } from '../store.js';
+import { state, isSeated, affName, tagName, findPlayer, ymd, tbSide, fadeBefore, handsMax, memberAffs } from '../store.js';
 import { esc, groupByRatio, groupRFI, splitByRate, rfiRatio, tbRatio, dayLabel, rfiFaced } from '../format.js';
 import { comboHandHTML } from '../cards.js';
 import { icon } from '../icons.js';
@@ -14,7 +14,7 @@ export function tabsList() {
   return [
     { id: 'all', label: '全て' },
     { id: 'seated', label: '同卓' },
-    ...state.affiliations.map((a) => ({ id: 'aff:' + a.id, label: a.name })),
+    ...memberAffs().map((a) => ({ id: 'aff:' + a.id, label: a.name })), // プライベート（店舗だけ）は出さない（v1.64.0〜）
     { id: 'recent', label: '更新順' },
     { id: 'history', label: '履歴' },
   ];
