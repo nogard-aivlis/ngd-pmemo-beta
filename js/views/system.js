@@ -1,9 +1,9 @@
 // システム画面
-import { state, commit, businessDay, isFixedAff, isPrivAff, isRegName, isPrivName, MARK_SIZES, markSize, LIST_SCALES, listScale, HANDS_MAXES, handsMax, FADE_MONTHS, fadeMonths } from '../store.js';
+import { state, commit, businessDay, isFixedAff, isPrivAff, isRegName, isPrivName, MARK_SIZES, markSize, LIST_SCALES, listScale, HANDS_MAXES, handsMax, FADE_MONTHS, fadeMonths, TK_COLORS, tkColor, applyTkColors } from '../store.js';
 import { playerItemHTML } from './list.js';
 import { applyMarkSize } from './table.js';
 import { esc, rateLabel, compareRate } from '../format.js';
-import { icon } from '../icons.js';
+import { icon, dealerSVG } from '../icons.js';
 import { openSheet, confirmDialog, promptDialog, toast } from '../ui.js';
 import { openRateForm } from './hhEditor.js';
 import { APP_VERSION } from '../version.js';
@@ -125,6 +125,10 @@ export function openSystem() {
       </div>
       ${markSampleHTML()}
     </div>
+    <div class="sys-group">
+      ${tkColorRowsHTML()}
+      ${tkColorSampleHTML()}
+    </div>
 `,
     priv: privTabHTML,
   })[sysTab](),
@@ -154,6 +158,15 @@ export function openSystem() {
         state.settings.markSize = MARK_SIZES[n];
         commit();
         applyMarkSize();
+        draw();
+        break;
+      }
+      case 'tkc': { // 計測卓の色（v1.64.3〜）
+        const k = b.dataset.k;
+        if (!TK_COLORS[k] || tkColor(k) === b.dataset.v) return;
+        state.settings.tkColor = { ...(state.settings.tkColor || {}), [k]: b.dataset.v };
+        applyTkColors(); // 見本・卓にすぐ反映
+        commit();
         draw();
         break;
       }
@@ -190,6 +203,29 @@ export function openSystem() {
         break;
     }
   }, null, { tabs: sysTabsHTML, head: `<span class="sys-head-ver" aria-label="バージョン">${APP_VERSION}${IS_BETA ? ' β' : ''}</span>` });
+}
+
+/**
+ * 計測卓の色（v1.64.3〜。ユーザー指定）：テーブル・プレイヤー・ディーラーを色の丸から選ぶ。
+ * 丸は data-tk-felt などをその丸に付けて、CSS の同じ色で描く
+ */
+function tkColorRowsHTML() {
+  const row = (k, label, chip) => `<div class="sys-row sys-row-static tkc-row">
+    <span>${label}</span>
+    <div class="tkc-sws" role="radiogroup" aria-label="${label}">${TK_COLORS[k].map(([id, name]) => `<button class="tkc-sw${tkColor(k) === id ? ' on' : ''}" data-act="tkc" data-k="${k}" data-v="${id}" role="radio" aria-checked="${tkColor(k) === id}">${chip(id)}<small>${name}</small></button>`).join('')}</div>
+  </div>`;
+  return row('felt', '計測卓のテーブルの色', (id) => `<i class="tkc-chip tkc-chip-felt" data-tk-felt="${id}"></i>`)
+    + row('seat', '計測卓のプレイヤー（席）の色', (id) => `<i class="tkc-chip tkc-chip-seat" data-tk-seat="${id}"></i>`)
+    + row('dealer', '計測卓のディーラーの色', (id) => `<i class="tkc-chip tkc-chip-dealer" data-tk-dealer="${id}">&#9824;</i>`);
+}
+
+/** 計測卓の色の見本：今の色のテーブルに、ディーラーと席（見るだけ。名前はマーカーの見本と同じ） */
+function tkColorSampleHTML() {
+  const seat = (no, name, pos, act) => `<div class="tk-seat ${act === 'R' ? 'tk-s-r' : ''}">
+    <span class="tk-r1"><i class="tk-no">${no}</i><b>${[...name].slice(0, 2).join('')}</b></span>
+    <span class="tk-r2"><em class="tk-pos">${pos}</em><span class="tk-act tk-a-${act === 'R' ? 'r' : 'f'}">${act}</span></span>
+  </div>`;
+  return `<div class="sys-tkc-sample" aria-hidden="true">${seat(3, 'ノガード', 'CO', 'F')}${dealerSVG()}${seat(6, 'アイヴリス', 'BB', 'R')}</div>`;
 }
 
 /** マーカーの見本：計測卓と同じ席の形に、今の大きさのマーカー（見るだけ。名前はユーザー指定。卓と同じく先頭2文字） */

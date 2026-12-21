@@ -1,5 +1,5 @@
 // 起動・画面全体の制御
-import { state, load, subscribe, startDayWatcher, findPlayer, deletePlayer, replaceState, commit, markSize, listScale, DT_SHOW_KEYS } from './store.js';
+import { state, load, subscribe, startDayWatcher, findPlayer, deletePlayer, replaceState, commit, markSize, listScale, DT_SHOW_KEYS, applyTkColors } from './store.js';
 import { detailHTML } from './views/detail.js';
 import { listPaneHTML } from './views/list.js';
 import { openFilterSheet } from './views/filter.js';
@@ -36,6 +36,8 @@ function render() {
   document.documentElement.style.setProperty('--tk-mk', `${markSize()}px`);
   // 一覧の表示の大きさ（v60〜。CSS の --pl-z）
   document.documentElement.style.setProperty('--pl-z', String(listScale() / 100));
+  // 計測卓の色（v1.64.3〜。html の data-tk-felt など）
+  applyTkColors();
   // スクロール位置を保持して再描画（詳細の各セクションも個別に保持）
   const listScroll = document.getElementById('list')?.scrollTop ?? 0;
   const tabsScroll = document.getElementById('tabs')?.scrollLeft ?? 0;

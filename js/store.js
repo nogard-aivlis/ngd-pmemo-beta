@@ -79,7 +79,8 @@ export const PF_LABEL = { o: 'オリジナル', c: 'コーラー' };
                markSize:10〜14（計測卓の分割マーカーの丸の大きさ px。v55〜）,
                listScale:80〜140（一覧の名前・VPIP の行・RFI などの欄の表示の大きさ %。10% 刻み。v60〜）,
                handsMax:4〜16（2刻み）| 0（一覧のハンドの行に出す数。新しいものから。0＝全部。v62〜）,
-               fadeMonths:0〜6（一覧で、これより前の記録の額・ハンドを薄くする（月）。0＝今日の営業日より前。v62〜） }
+               fadeMonths:0〜6（一覧で、これより前の記録の額・ハンドを薄くする（月）。0＝今日の営業日より前。v62〜）,
+               tkColor:{ felt, seat, dealer }（計測卓の色。値は TK_COLORS の id。v1.64.3〜） }
    lastBackupAt：最後に「共有して保存」した時刻（ダウンロードは数えない）
  }
  カードは "As" "Td" "8h" "3c" の形式（ランク + スート s/h/d/c）
@@ -152,6 +153,27 @@ function cleanPrivDays(list) {
   return out.slice(0, PRIV_DAYS_MAX);
 }
 
+/**
+ * 計測卓の色（v1.64.3〜。ユーザー指定）：テーブル・プレイヤー（席）・ディーラー。システムの計測卓タブで選ぶ。
+ * 値は [id, 名前]。色そのものは CSS（html の data-tk-felt・data-tk-seat・data-tk-dealer）で決める。
+ * 初期はテーブル＝緑・プレイヤー＝濃い灰（今まで通り）・ディーラー＝黒×金（ユーザー指定）
+ */
+export const TK_COLORS = {
+  felt: [['green', '緑'], ['blue', '青'], ['wine', 'ワインレッド'], ['purple', '紫'], ['charcoal', 'チャコール']],
+  seat: [['gray', '濃い灰'], ['navy', '紺'], ['light', '明るい灰'], ['black', '黒'], ['brown', '茶'], ['white', '白']],
+  dealer: [['brown', '茶'], ['black', '黒×金'], ['navy', '紺×銀'], ['red', '赤×金'], ['white', '白×黒']],
+};
+export const TK_COLOR_DEF = { felt: 'green', seat: 'gray', dealer: 'black' };
+const okTkColor = (k, v) => TK_COLORS[k].some(([id]) => id === v);
+export const tkColor = (k) => { const v = state.settings?.tkColor?.[k]; return okTkColor(k, v) ? v : TK_COLOR_DEF[k]; };
+/** 今の色を画面に反映する（html の data-tk-felt など） */
+export function applyTkColors() {
+  const r = document.documentElement;
+  r.dataset.tkFelt = tkColor('felt');
+  r.dataset.tkSeat = tkColor('seat');
+  r.dataset.tkDealer = tkColor('dealer');
+}
+
 export function defaultState() {
   return {
     version: 1,
@@ -165,7 +187,7 @@ export function defaultState() {
     me: { name: '自分', stats: {}, appNames: [] },
     table: null,
     privDays: [],
-    settings: { dayStartHour: 5, tagFilter: [], lastBackupAt: null, backupNotify: false, rangeView: 'flat', markSize: 12, listScale: 100, handsMax: 8, fadeMonths: 1 },
+    settings: { dayStartHour: 5, tagFilter: [], lastBackupAt: null, backupNotify: false, rangeView: 'flat', markSize: 12, listScale: 100, handsMax: 8, fadeMonths: 1, tkColor: { ...TK_COLOR_DEF } },
   };
 }
 
@@ -326,6 +348,7 @@ export const handsMax = () => (HANDS_MAXES.includes(state.settings?.handsMax) ? 
 /** 一覧で古い記録を薄くする期間（月）。0＝今日の営業日より前の記録を薄くする（同卓している今日の分だけ普通の色）。初期 1。v62〜 */
 export const FADE_MONTHS = [0, 1, 2, 3, 4, 5, 6];
 export const fadeMonths = () => (FADE_MONTHS.includes(state.settings?.fadeMonths) ? state.settings.fadeMonths : 1);
+
 /** この時刻より前（日時のない古い記録も）を薄くする（ミリ秒） */
 export function fadeBefore(now = new Date()) {
   const n = fadeMonths();
@@ -359,6 +382,9 @@ export function migrate(raw) {
   // v62：一覧のハンドの数（初期 8。0＝全部）・古い記録を薄くする期間（初期 1ヶ月）
   s.settings.handsMax = HANDS_MAXES.includes(Number(s.settings.handsMax)) ? Number(s.settings.handsMax) : 8;
   s.settings.fadeMonths = FADE_MONTHS.includes(Number(s.settings.fadeMonths)) ? Number(s.settings.fadeMonths) : 1;
+  // v1.64.3：計測卓の色。ない・知らない値は初期の色
+  { const c = s.settings.tkColor && typeof s.settings.tkColor === 'object' ? s.settings.tkColor : {};
+    s.settings.tkColor = Object.fromEntries(Object.keys(TK_COLORS).map((k) => [k, okTkColor(k, c[k]) ? c[k] : TK_COLOR_DEF[k]])); }
   s.players = (s.players || []).map((p) => ({
     affiliationIds: [], tagIds: [], traits: ['', '', ''], appearance: '', memo: '',
     seatedDay: null, rfi: [], coldcall: [], threebet: [], hh: [], ranges: {}, stats: {}, createdAt: null, updatedAt: null,
