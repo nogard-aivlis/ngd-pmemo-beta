@@ -123,11 +123,8 @@ export function openSystem() {
           <button data-act="mk" data-v="1" aria-label="大きく" ${markSize() >= MARK_SIZES[MARK_SIZES.length - 1] ? 'disabled' : ''}>＋</button>
         </div>
       </div>
-      ${markSampleHTML()}
-    </div>
-    <div class="sys-group">
       ${tkColorRowsHTML()}
-      ${tkColorSampleHTML()}
+      ${tkSampleHTML()}
     </div>
 `,
     priv: privTabHTML,
@@ -208,34 +205,29 @@ export function openSystem() {
 /**
  * 計測卓の色（v1.64.3〜。ユーザー指定）：テーブル・プレイヤー・ディーラーを色の丸から選ぶ。
  * 丸は data-tk-felt などをその丸に付けて、CSS の同じ色で描く
+ * v1.65.1〜 色の名前は出さない（丸だけ。名前は読み上げ用の aria-label に。ユーザー指定）
  */
 function tkColorRowsHTML() {
   const row = (k, label, chip) => `<div class="sys-row sys-row-static tkc-row">
     <span>${label}</span>
-    <div class="tkc-sws" role="radiogroup" aria-label="${label}">${TK_COLORS[k].map(([id, name]) => `<button class="tkc-sw${tkColor(k) === id ? ' on' : ''}" data-act="tkc" data-k="${k}" data-v="${id}" role="radio" aria-checked="${tkColor(k) === id}">${chip(id)}<small>${name}</small></button>`).join('')}</div>
+    <div class="tkc-sws" role="radiogroup" aria-label="${label}">${TK_COLORS[k].map(([id, name]) => `<button class="tkc-sw${tkColor(k) === id ? ' on' : ''}" data-act="tkc" data-k="${k}" data-v="${id}" role="radio" aria-checked="${tkColor(k) === id}" aria-label="${name}">${chip(id)}</button>`).join('')}</div>
   </div>`;
   return row('felt', '計測卓のテーブルの色', (id) => `<i class="tkc-chip tkc-chip-felt" data-tk-felt="${id}"></i>`)
     + row('seat', '計測卓のプレイヤー（席）の色', (id) => `<i class="tkc-chip tkc-chip-seat" data-tk-seat="${id}"></i>`)
     + row('dealer', '計測卓のディーラーの色', (id) => `<i class="tkc-chip tkc-chip-dealer" data-tk-dealer="${id}">&#9824;</i>`);
 }
 
-/** 計測卓の色の見本：今の色のテーブルに、ディーラーと席（見るだけ。名前はマーカーの見本と同じ） */
-function tkColorSampleHTML() {
-  const seat = (no, name, pos, act) => `<div class="tk-seat ${act === 'R' ? 'tk-s-r' : ''}">
-    <span class="tk-r1"><i class="tk-no">${no}</i><b>${[...name].slice(0, 2).join('')}</b></span>
-    <span class="tk-r2"><em class="tk-pos">${pos}</em><span class="tk-act tk-a-${act === 'R' ? 'r' : 'f'}">${act}</span></span>
-  </div>`;
-  return `<div class="sys-tkc-sample" aria-hidden="true">${seat(3, 'ノガード', 'CO', 'F')}${dealerSVG()}${seat(6, 'アイヴリス', 'BB', 'R')}</div>`;
-}
-
-/** マーカーの見本：計測卓と同じ席の形に、今の大きさのマーカー（見るだけ。名前はユーザー指定。卓と同じく先頭2文字） */
-function markSampleHTML() {
+/**
+ * 計測卓の見本（v1.65.1〜。マーカーの大きさと卓の色の見本を1つにまとめた。ユーザー指定）：
+ * 今の色のテーブルに、席・ディーラー・今の大きさのマーカー（見るだけ。名前はユーザー指定。卓と同じく先頭2文字）
+ */
+function tkSampleHTML() {
   const seat = (no, name, pos, act, marks) => `<div class="tk-seat ${act === 'R' ? 'tk-s-r' : ''}">
     <span class="tk-r1"><i class="tk-no">${no}</i><b>${[...name].slice(0, 2).join('')}</b></span>
     <span class="tk-r2"><em class="tk-pos">${pos}</em><span class="tk-act tk-a-${act === 'R' ? 'r' : 'f'}">${act}</span></span>
     <span class="tk-mk">${marks.map((c) => `<i class="tk-mk-${c}">${c}</i>`).join('')}</span>
   </div>`;
-  return `<div class="sys-mk-sample" aria-hidden="true">${seat(3, 'ノガード', 'CO', 'R', ['R'])}${seat(6, 'アイヴリス', 'BB', 'F', ['R', 'I', 'O', 'B'])}</div>`;
+  return `<div class="sys-tkc-sample sys-tk-sample" aria-hidden="true">${seat(3, 'ノガード', 'CO', 'F', ['R'])}${dealerSVG()}${seat(6, 'アイヴリス', 'BB', 'R', ['R', 'I', 'O', 'B'])}</div>`;
 }
 
 /**

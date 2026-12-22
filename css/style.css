@@ -1385,3 +1385,10 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .tk-m-name { font-size: 21px; font-weight: 800; text-decoration: none; padding: 5px 8px 5px 12px; min-height: 42px; border-radius: 10px; background: var(--surface2); border: 1px solid #5a6678; }
 .tk-m-name svg { width: 20px; height: 20px; margin-left: 2px; }
 .tk-m-name:active { transform: scale(.97); }
+
+/* ---------- システムの計測卓の見本を1つに（v1.65.1〜。マーカーの大きさと卓の色。ユーザー指定）：席の上にマーカーの場所をあける ---------- */
+.sys-tk-sample { align-items: flex-end; padding-top: calc(var(--tk-mk, 12px) + 14px); }
+.sys-tk-sample .tk-mk { left: 2px; top: calc(-1 * var(--tk-mk, 12px) - 4px); }
+/* ---------- システムの卓の色：名前を出さず丸だけ・テーブルの丸は卓の中央の明るい色で全体を塗る（v1.65.1〜。濃淡で分かりづらかったため。ユーザー指定） ---------- */
+.tkc-sw { padding: 5px 1px; }
+.tkc-chip-felt { background: var(--tk-felt-1); border: 0; }
