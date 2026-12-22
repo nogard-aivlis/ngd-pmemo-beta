@@ -51,6 +51,7 @@ const TIP_DEFS = () => ({
   ] },
   's-me': { no: 'S2', t: '自分', rows: [
     [null, '自分', '自分の名前'],
+    [null, 'アプリ上の名前', 'waitinglist、PokerSatelliteでの表示名（複数可）。スクリーンショットの読み取りで計測卓に自動着席させる。<br>［照合］全角半角・大文字小文字・小さいかなの違いは同じとみなす'],
   ] },
   's-names': { no: 'S3', t: 'タグ・所属・レート', rows: [
     [null, 'タグの編集', 'プレイヤーに付けるタグを足す・名前を変える・並べ替える・消す'],
@@ -118,7 +119,7 @@ const stepRow = by(['s-hour:1', 's-scale:1', 's-hands:1', 's-fade:1', 's-mark:1'
   return { hour: 's-hour:1', ls: 's-scale:1', hm: 's-hands:1', fm: 's-fade:1', mk: 's-mark:1' }[act] || null;
 });
 const MAPS = {
-  'sys-base': [...HEAD, ['[data-ix-act="me"]', 's-me:1'], ['[data-ix-act="tags"]', 's-names:1'], ['[data-ix-act="affs"]', 's-names:2'], ['[data-ix-act="rates"]', 's-names:3'],
+  'sys-base': [...HEAD, ['[data-ix-act="me"]', 's-me'], ['[data-ix-act="tags"]', 's-names:1'], ['[data-ix-act="affs"]', 's-names:2'], ['[data-ix-act="rates"]', 's-names:3'],
     // バックアップの中の項目は、この画面では押す所がないので、バックアップの行でまとめて出す（「最終」だけは分ける）
     ['[data-ix-act="backup"] small', 's-backup:1'], ['[data-ix-act="backup"]', 's-backup'],
     ['.sys-row-static:not(.tkc-row)', stepRow], ['.sys-foot', 's-data:1,2']],

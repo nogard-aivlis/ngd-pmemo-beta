@@ -1423,12 +1423,6 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .ix-smp .ix-hh { font-size: 11px; white-space: normal; }
 .ix-k { font-weight: 700; }
 .ix-smp .dt-vt, .ix-smp .dt-seg, .ix-smp .dt-add { margin: 0; }
-/* 「詳細」タブの下の「すべての説明」（今までの説明。閉じた形。押すと開く。v1.65.3〜） */
-.ix-all { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 4px; }
-.ix-all > summary { list-style: none; cursor: pointer; padding: 10px 4px; font-size: 15px; font-weight: 800; color: var(--text); }
-.ix-all > summary::-webkit-details-marker { display: none; }
-.ix-all > summary::before { content: "＋"; display: inline-block; width: 1.4em; color: var(--accent); }
-.ix-all[open] > summary::before { content: "−"; }
 /* 計測卓のタブの確認画面（v1.65.3〜）：見本の卓はスマホの幅で（広い画面でも同じ形） */
 .ix-screen-table, .ix-screen-menu { max-width: 420px; margin-left: auto; margin-right: auto; }
 .ix-screen-table .page-bar { position: static; }

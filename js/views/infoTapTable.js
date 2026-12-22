@@ -225,6 +225,7 @@ const TIP_DEFS = () => ({
   'm-stats': { no: 'M7', t: '数字', rows: [
     [null, '33 ／ 21/64', 'VPIP / PFR / 3bet / Ft3 の %（四捨五入）と、その下に数えた回数'],
     [null, 'ハンド', '数えたハンド数'],
+    [null, '数え方', '《VPIP》SBのcallは入る。BB のチェックは入らない<br>《3bet》機会は、オープンの後から 3bet までに順番が来た人と、オープンより前にリンプした人<br>《Ft3》3bet を受けた後のアクション（fold / call / 4bet）を入れたハンドだけ数える。cold 4bet があったハンドは数えない<br>《ウォーク》全員 fold の場合は、最後のプレイヤーは数えない'],
   ] },
   'm-rows': { no: 'M8', t: 'メニューの行', rows: [
     [null, 'ここをボタンにする', 'この席にボタンを動かす'],
@@ -258,7 +259,7 @@ const MENU_MAP = [
   ['.tk-m-rg', 'm-rg:1+m-tools:2'],
   ['.tk-m-chips', 'm-prof:1'], ['.tk-m-traits', 'm-prof:2'],
   ['.tk-sp', 'm-split'],
-  ['.tk-st > div', by(['m-stats:2', 'm-stats:1'], (el) => (el.querySelector('small')?.textContent.trim() === 'ハンド' ? 'm-stats:2' : 'm-stats:1'))],
+  ['.tk-st > div', by(['m-stats:2', 'm-stats:1,3'], (el) => (el.querySelector('small')?.textContent.trim() === 'ハンド' ? 'm-stats:2' : 'm-stats:1,3'))],
   ['.tk-m-row', by(['m-rows:1', 'm-rows:2', 'm-rows:3'], (el) => ({ button: 'm-rows:1', away: 'm-rows:2', back: 'm-rows:2' }[el.dataset.v] || 'm-rows:3'))],
 ];
 
