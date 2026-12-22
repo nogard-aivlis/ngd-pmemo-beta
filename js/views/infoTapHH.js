@@ -3,12 +3,12 @@
 import { icon } from '../icons.js';
 import { hhLineHTML, actionHTML, tokHTML, kbdButtonHTML, ACTION_TOKENS, DIGIT_TOKENS, NOTE_TOKENS } from '../hh.js';
 import { cardHTML, handHTML } from '../cards.js';
-import { addScreens, tame, hhIco } from './infoTap.js';
+import { addScreens, tame, hhIco, by } from './infoTap.js';
 
 // 見本の HH（ノガードから見た HH）
 const HH1 = { situation: 'SRP', heroPos: 'LJ', pfAction: 'o', villainPos: ['BTN'], board: ['Kh', '7d', '2c', '9s', 'Jh'], cards: ['Ah', 'Qh'], action: '[x]b35[c]-[x]x-b75(c)', note: 'R/mt' };
-const HH2 = { situation: '3BP', multiway: true, heroPos: 'BB', pfAction: 'o', villainPos: ['CO', 'BTN'], board: ['As', 'Td', '4h', '4c'], cards: ['Qs', 'Qd'], action: '{b25}cf-[x]b50AIc', note: 'F/st,T/lt' };
-const HH3 = { situation: 'SRP', straddle: true, heroPos: 'EP', pfAction: 'c', villainPos: ['EP'], board: ['8c', '5c', '2h'], cards: ['??', 'Kc'], action: 'b?<c>', note: '' };
+const HH2 = { situation: '3BP', multiway: true, heroPos: 'BB', pfAction: 'o', villainPos: ['CO', 'BTN'], board: ['As', 'Td', '4h', '4c'], cards: ['Qs', 'Qd'], action: '{b25}cr80[f]c-xb50AIc', note: 'F/st,F/lt' };
+const HH3 = { situation: 'SRP', straddle: true, heroPos: 'EP', pfAction: 'c', villainPos: ['EP'], board: ['8c', '5c', '2h', '?h'], cards: ['??', 'Kc'], action: 'b?<c>-x?', note: 'F/sn' };
 
 /** 1行表示：ポジションと相手のポジションに目印のクラスを付ける（hhLineHTML で飾りのない span はこの2つだけ） */
 const line = (h) => hhLineHTML(h).replace('<span>', '<span class="ix-hh-hero">').replace('<span>', '<span class="ix-hh-vil">');
@@ -178,16 +178,25 @@ const TIP_DEFS = () => ({
   ] },
 });
 
-// 押す所 → 説明（上から順に調べる。細かいものを先に）
+// 押す所 → 説明の行（上から順に調べる。細かいものを先に。v1.65.3〜 押した部品の行だけ。押す部品がない行は関係の深い行と一緒に）
+const txt = (el) => el.textContent.replace(/\s+/g, '').trim();
+// HH の部品（シチュエーション・ポジション・ボード・ハンド・アクション・備考）は探しにくいので、その部品の説明をまとめて出す（ユーザー指定）
 const LINE_MAP = [
   ['.hh-sit', 'h-sit'], ['.ix-hh-hero', 'h-hero'], ['.ix-hh-vil', 'h-vil'], ['.hh-board', 'h-board'],
-  ['.hh-line > .hand', 'h-hand'], ['.hh-act', 'h-act'], ['.hh-note', 'h-note'], ['.dt-row-hh, .dt-sec-head', 'h-line'],
+  ['.hh-line > .hand', 'h-hand'], ['.hh-act', 'h-act'], ['.hh-note', 'h-note'],
+  ['.dt-sec-head .dt-hh-btns', 'h-line:3'], ['.dt-row-hh', 'h-line:1,2'],
 ];
 const ACT_MAP = [
-  ['.auto-bar', 'a-bar'], ['.auto-summary', 'a-summary'], ['.auto-boardbar', 'a-board'],
-  ['.act-board, .act-seats, .act-who', 'a-seats'], ['.act-ai-row, .act-btns', 'a-btns'], ['.act-log', 'a-log'],
+  ['.auto-bar .auto-quit', 'a-bar:2,3'], ['.auto-bar .auto-nav', 'a-bar:1'], ['.auto-title', 'a-bar:4'],
+  ['.auto-summary', 'a-summary:1'], ['.auto-boardbar', 'a-board:1'],
+  ['.act-pot', 'a-seats:1'], ['.seat-amt', 'a-seats:3'], ['.seat.is-active', 'a-seats:2'], ['.seat', 'a-seats:3'], ['.act-who small', 'a-seats:4'], ['.act-who', 'a-seats:2'],
+  ['.act-ai-row', 'a-btns:3'],
+  ['.act-btn', by(['a-btns:1,4', 'a-btns:1,2', 'a-btns:1'], (el) => { const t = txt(el); return t === 'fold' ? 'a-btns:1,4' : t === 'raise' ? 'a-btns:1,2' : 'a-btns:1'; })],
+  ['.act-log', 'a-log:1'],
 ];
 const FINAL_MAP = [
-  ['.auto-next, .ix-auto-hand, .ix-sub-hand', 'a-hand'], ['.tok-kbd, .auto-preview, .tf-row, .tf-hint-row, .auto-sub', 'a-out'], ['.tok-group', 'a-toks'],
+  ['.auto-next', 'a-hand:2'], ['.ix-auto-hand, .ix-sub-hand', 'a-hand:1'],
+  ['.tok-kbd', 'a-out:3'], ['.tf-row, .tf-hint-row', 'a-out:2'], ['.auto-preview, .auto-sub', 'a-out:1'],
+  ['.tok-group', by(['a-toks:1', 'a-toks:2', 'a-toks:3'], (el) => { const t = el.querySelector('.tok-title')?.textContent.trim(); return t === '数字' ? 'a-toks:2' : t === '備考' ? 'a-toks:3' : 'a-toks:1'; })],
 ];
 addScreens(['hhline', 'hhact', 'hhfinal'], { map: { hhline: LINE_MAP, hhact: ACT_MAP, hhfinal: FINAL_MAP }, tips: TIP_DEFS });

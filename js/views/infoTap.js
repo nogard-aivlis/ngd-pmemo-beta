@@ -22,7 +22,7 @@ export function samplePlayer() {
   return {
     id: 'ix-sample', name: 'ノガード', affiliationIds: ['ix-aff'], tagIds: ['ix-tag'],
     traits: ['3bet に弱い', 'リンプが多い', ''], memo: 'ショートになると粘る', appearance: '男性、30代、メガネ', appearanceAt: now - 3 * D,
-    seatedDay: null, tbView: 'x', dtShow: { rfi: true },
+    seatedDay: null, tbView: 'x', dtShow: { rfi: true, iso: true, cc: true, tb: true }, // 3cc は隠したまま（「詳細」のボタンの両方の見た目を見せるため）
     createdAt: now - 90 * D, updatedAt: now,
     stats: { CO: { h: 40, v: 12, p: 9, to: 8, t: 2, fo: 3, ff: 2 }, BTN: { h: 24, v: 9, p: 7, to: 5, t: 1, fo: 1, ff: 1 } },
     rfi: [
@@ -41,6 +41,8 @@ export function samplePlayer() {
       R('CO', 1000, ['Ac', 'Qd'], 12, { rate: r2 }),
       R('HJ', 700, ['Ts', '9s'], 80),
       R('CO', 800, ['Kh', 'Jh'], 1, { iso: true, vsLimp: ['EP'] }),
+      R('MP', 500, [], 1, { vsPos: 'CO', vsAct: '3', vsAmount: 1500 }), // 3bet を受けて対応なし（3b）
+      R('LJ', 500, [], 2, { vsPos: 'BTN', vsAct: 'c4', vsAmount: 4000, myAct: 'f' }), // cold 4bet を受けて fold（c4 f）
     ],
     coldcall: [
       C('CO', 500, 'HJ', ['Td', 'Tc'], 0),
@@ -53,7 +55,7 @@ export function samplePlayer() {
       T('SB', 'BTN', 500, 2000, ['Qs', 'Qc'], 2),
       T('BB', 'SB', 600, 1800, ['Ad', '5d'], 3),
       T('CO', 'HJ', 500, 2000, ['Kd', 'Ks'], 5, { cc: 1 }),
-      T(null, null, 500, 1500, ['Ac', 'Jc'], 6, { side: null }),
+      T(null, null, 500, 1500, ['Ac', 'Jc'], 60, { side: null }), // 古い記録（薄いハンドの見本）
     ],
     // 詳細の見本は短く（種類ごとに1〜2行。種類の違いは一覧の見本で見る。ユーザー指定）
     detail: {
@@ -277,33 +279,86 @@ export function tipList() {
   return Object.values(tips()).flatMap((g) => g.rows.map(([sm, k, v], i) => ({ id: `${g.no}-${i + 1}`, t: g.t, k, v: text(v), vh: v, sm: sm || '' })));
 }
 
-/** 押した所から、説明の種類と枠を付ける要素を決める（細かいものから順に見る） */
+/** 押す所の表で、押した要素から行を決める関数（keys＝返しうる値。押しても出ない行がないかのテスト用） */
+// 例外（ユーザー指定）：ハンド・アクション・HH の部品など、決まった場所になく見たいものを探しにくいものは、関連する説明をまとめて1つに出す
+export const by = (keys, f) => Object.assign(f, { keys });
+const txt = (el) => el.textContent.replace(/\s+/g, '').trim();
+const is3bet = (el) => el.closest('.stat')?.querySelector('.stat-k')?.textContent.trim() === '3bet';
+/** 押した所から、出す説明の行と枠を付ける要素を決める（細かいものから順に見る） */
 const LIST_MAP = [
-  ['.vs-chip', 'l-vs'], ['.ls-hands', 'l-hands'], ['.stat-vpip', 'l-vpip'], ['.stat-k', 'l-k'],
-  ['.ls-sizes', (el) => (el.closest('.stat')?.querySelector('.stat-k')?.textContent.trim() === '3bet' ? 'l-tb' : 'l-sizes')],
-  ['.pl-head', 'l-head'], ['.chips', 'l-chips'], ['.traits, .memo1, .pl-marks, .pl-range', 'l-foot'], ['.tabs', 'l-tabs'], ['.topbar', 'l-top'],
+  ['.tk-entry', 'l-top:1'], ['[data-ix-act="info"]', 'l-top:2'], ['[data-ix-act="filter"]', 'l-top:3'], ['[data-ix-act="system"]', 'l-top:4'],
+  ['.tab', by(['l-tabs:1', 'l-tabs:2', 'l-tabs:3', 'l-tabs:4'], (el) => {
+    const t = txt(el).replace(/\d+$/, '');
+    return t === '全て' ? 'l-tabs:1' : t === '更新順' ? 'l-tabs:3' : t === '履歴' ? 'l-tabs:4' : 'l-tabs:2';
+  })],
+  // ハンド・3bet への対応は探しにくいので、まとめて出す
+  ['.vs-chip', 'l-vs'], ['.ls-hands', 'l-hands'],
+  ['.vp-num', 'l-vpip:1'], ['.vp-hands', 'l-vpip:2'],
+  ['.stat-k', by(['l-k:1', 'l-k:2', 'l-k:3'], (el) => (txt(el) === 'iso' ? 'l-k:2' : txt(el) === 'VPIP' ? 'l-k:3' : 'l-k:1'))],
+  // 行の頭（レート・IP など）は薄くても、その意味の行を先に（薄いときは「薄い額」の行も）
+  ['.ls-sizes .ls-sub', by(['l-sizes:2', 'l-tb:1', 'l-tb:2'], (el) => {
+    const k = !is3bet(el) ? 'l-sizes:2' : txt(el) === '?' ? 'l-tb:2' : 'l-tb:1';
+    return el.classList.contains('ls-old') ? `${k}+l-sizes:6` : k;
+  })],
+  // 額（倍率・L・s・b・薄い額）は探しにくいので、レート以外をまとめて出す
+  ['.ls-sizes .ls-sz', by(['l-sizes:1,3,4,5,6', 'l-tb:3,4'], (el) => (is3bet(el) ? 'l-tb:3,4' : 'l-sizes:1,3,4,5,6'))],
+  ['.pl-name-wrap .hh-btn', 'l-head:2'], ['.tb-view', 'l-head:3'], ['.pl-acts .ic', 'l-head:4'], ['.pl-name-wrap', 'l-head:1'],
+  ['.chip-aff', 'l-chips:1'], ['.chip-tag', 'l-chips:2'],
+  ['.traits', 'l-foot:1'], ['.memo1', 'l-foot:2'], ['.pl-marks', 'l-foot:3'], ['.pl-range', 'l-foot:4'],
+  ['.stat-vpip', 'l-vpip:1,2'], // VPIP の行の空いた所
 ];
 const DETAIL_MAP = [
-  ['.dt-vs', 'd-vs'], ['.dt-sec[data-sec="app"]', 'd-app'], ['.dt-sec[data-sec="vpip"]', 'd-vpip'], ['.dt-sec[data-sec="hh"]', 'd-hh'],
-  ['.dt-sec[data-sec="memo"]', 'd-memo'], ['.dt-sec-head', 'd-btns'], ['.dt-rate-sub, .dt-row, .dt-hint', 'd-row'], ['.dt-top', 'd-prof'], ['.dt-bar', 'd-top'],
+  ['.dt-bar .hh-btn', 'd-top:1'], ['.dt-bar [data-ix-act="edit"]', 'd-top:2'], ['.dt-bar [data-ix-act="del"]', 'd-top:3'],
+  ['.dt-top .chips', 'd-prof:1'], ['.dt-top .traits', 'd-prof:2'],
+  ['.dt-app-at', 'd-app:1'], ['.dt-sec[data-sec="app"] .dt-add, .dt-sec[data-sec="app"] .dt-sec-body', 'd-app:2,3'],
+  ['.dt-sec[data-sec="vpip"] .st-all', 'd-vpip:1'], ['.dt-sec[data-sec="vpip"] tbody tr', 'd-vpip:2'], ['.dt-sec[data-sec="vpip"]', 'd-vpip:1,2'],
+  ['.dt-sec[data-sec="memo"]', 'd-memo:1'],
+  ['.dt-sec[data-sec="hh"] .hh-btn', 'd-hh:2'], ['.dt-sec[data-sec="hh"] .dt-row-hh', 'd-hh:1,3'],
+  ['.dt-range', 'd-btns:1'], ['.dt-vt', 'd-btns:2'], ['.dt-seg', 'd-btns:3'], ['.dt-add', 'd-btns:4'],
+  ['.dt-vs, .dt-vtag', 'd-vs'],
+  ['.dt-rate-sub, .dt-meta', 'd-row:2'],
+  ['.dt-row .hand', 'd-row:4,5'],
+  ['.dt-row', 'd-row:1,3'], ['.dt-hint', 'd-row:3'],
 ];
 addScreens(['list', 'detail'], { map: { list: LIST_MAP, detail: DETAIL_MAP }, tips: TIP_DEFS });
 
+/**
+ * 押す所の表の値：'a-seats'（まとまり全部）か 'a-seats:1'・'t-seat:1,5'（その行だけ。1 から数える）。
+ * 別のまとまりの行も一緒に出すときは '+' でつなぐ（'m-rg:1+m-tools:2'。題は最初のまとまり）。関数なら押した要素からこの形を返す
+ * v1.65.3〜 押した部品に当たる行だけ出す（ユーザー指定）。押す部品がない行は、関係の深い行と一緒に出す（ユーザーが A 案を選択）
+ */
+const parseKey = (k) => String(k).split('+').map((part) => { const [key, rows] = part.split(':'); return { key, rows: rows ? rows.split(',').map(Number) : null }; });
 function hitOf(target) {
   const scr = target.closest('[data-ix-screen]');
   if (!scr) return null;
   for (const [sel, k] of SCREENS[scr.dataset.ixScreen]?.map || []) {
     const el = target.closest(sel);
-    if (el && scr.contains(el)) return { el, key: typeof k === 'function' ? k(el) : k };
+    if (!el || !scr.contains(el)) continue;
+    const v = typeof k === 'function' ? k(el) : k;
+    if (v) return { el, parts: parseKey(v) };
   }
   return null;
+}
+/** 押す所の表を全部たどって、出る行の ID を集める（テスト用：押しても出ない行がないか） */
+export function tapRowIds() {
+  const ids = new Set();
+  const all = tips();
+  Object.values(SCREENS).forEach(({ map }) => (map || []).forEach(([, k]) => {
+    (typeof k === 'function' ? (k.keys || []) : [k]).forEach((v) => {
+      parseKey(v).forEach(({ key, rows }) => {
+        const g = all[key];
+        if (g) (rows || g.rows.map((_, i) => i + 1)).forEach((n) => { if (g.rows[n - 1]) ids.add(`${g.no}-${n}`); });
+      });
+    });
+  }));
+  return [...ids];
 }
 
 /** 見本の文字だけ（項目名と同じなら項目名を出さない＝同じ文字が2回並ばないように） */
 const plainOf = (h) => String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 const popHTML = (tip) => `<div class="ix-pop" role="dialog" aria-label="${tip.t}">
   <div class="ix-pop-head"><b>${tip.t}</b><button class="ic ix-pop-x" data-ix="close" aria-label="閉じる">${icon.close}</button></div>
-  <dl class="info-dl ix-dl">${tip.rows.map(([sm, k, v]) => `<div class="info-row"><dt>${sm ? smp(sm) : ''}${sm && plainOf(sm) === plainOf(k) ? '' : `<span class="ix-k">${k}</span>`}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
+  <dl class="info-dl ix-dl">${tip.rows.map(([sm, k, v, id]) => `<div class="info-row" data-ix-row="${id}"><dt>${sm ? smp(sm) : ''}${sm && plainOf(sm) === plainOf(k) ? '' : `<span class="ix-k">${k}</span>`}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
 
 /**
  * 確認画面を押したときの処理（info.js の openInfoSheet から。page＝インフォメーションの画面、scroller＝スクロールする所）
@@ -322,8 +377,12 @@ export function bindTap(page, scroller) {
     if (!hit) { clear(); return; }
     e.preventDefault();
     clear();
-    const tip = tips()[hit.key];
-    if (!tip) return;
+    const all = tips();
+    const gs = hit.parts.map((x) => ({ ...x, g: all[x.key] })).filter((x) => x.g);
+    if (!gs.length) return;
+    // 各行に ID（L8-1 など）を付けて出す（テストで、どの行が出たかを見るため）
+    const pick = (g, n) => (g.rows[n - 1] ? [...g.rows[n - 1].slice(0, 3), `${g.no}-${n}`] : null);
+    const tip = { t: gs[0].g.t, rows: gs.flatMap(({ g, rows }) => (rows || g.rows.map((_, i) => i + 1)).map((n) => pick(g, n)).filter(Boolean)) };
     hit.el.classList.add('ix-hl');
     page.insertAdjacentHTML('beforeend', popHTML(tip));
     scroller.classList.add('ix-open');

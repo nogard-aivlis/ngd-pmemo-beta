@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { CELLS, topCells, ALL_POS, posColors, sceneOf } from '../range.js';
 import { symbolSVG } from '../rangeData.js';
 import { openRange } from './rangeEditor.js';
-import { addScreens, tame, samplePlayer, ico } from './infoTap.js';
+import { addScreens, tame, samplePlayer, ico, by } from './infoTap.js';
 
 /** 見本のプレイヤー：RFI のレンジ表を塗る（1＝raise・2＝call・4＝fold） */
 function rangePlayer() {
@@ -122,8 +122,27 @@ const TIP_DEFS = () => {
   };
 };
 
-// 押す所 → 説明（上から順に調べる。細かいものを先に）
-const BASE = [['.page-bar', 'r-top'], ['.rg-scenes', 'r-scene'], ['.rg-tabs', 'r-tabs'], ['.rg-stat', 'r-stat'], ['.rg-pcs', 'r-pcs'], ['.rg-legend', 'r-legend']];
-const RANGE_MAP = [...BASE, ['.rg-grid', 'r-cell'], ['.rg-pens', 'r-pens'], ['.rg-slider', 'r-slider'], ['.rg-tools', 'r-tools'], ['.rg-hint', 'r-pens']];
-const ALL_MAP = [...BASE, ['.rg-view', 'r-all'], ['.rg-poslg', 'r-poslg'], ['.rg-grid', 'r-all'], ['.rg-cmodes', 'r-all'], ['.rg-hint', 'r-all']];
+// 押す所 → 説明の行（上から順に調べる。細かいものを先に。v1.65.3〜 押した部品の行だけ。押す部品がない行は関係の深い行と一緒に）
+const BASE = [
+  ['.page-bar [data-ix-act="close"]', 'r-top:1'], ['.page-bar h1', 'r-top:2'], ['.rg-save', 'r-top:3'],
+  ['.rg-scene', by(['r-scene:1', 'r-scene:2', 'r-scene:3', 'r-scene:4'], (el) => `r-scene:${{ rfi: 1, vsrfi: 2, vs3: 3, iso: 4 }[el.dataset.v] || 1}`)],
+  ['.rg-tab-all', 'r-tabs:1'], ['.rg-tab', 'r-tabs:2'], ['.rg-stat', 'r-stat:1'],
+  // 記号の絞り込み：見本は RFI なので、vsRFI の記号・L・Jam の説明もサイズの記号と一緒に
+  ['.rg-lg', by(['r-legend:6', 'r-legend:4,6', 'r-legend:3,6', 'r-legend:1,2,3,5,6'], (el) => {
+    const v = el.dataset.v;
+    return v === 'all' ? 'r-legend:6' : v === 'HH' ? 'r-legend:4,6' : v === 'L' ? 'r-legend:3,6' : 'r-legend:1,2,3,5,6';
+  })],
+];
+const RANGE_MAP = [...BASE,
+  ['.rg-pc', 'r-pcs:1'],
+  // マス（ハンド）は探しにくいので、まとめて出す（ユーザー指定）
+  ['.rg-grid', 'r-cell'],
+  ['.rg-erase', 'r-pens:2'], ['.rg-pen', 'r-pens:1'], ['.rg-slider', 'r-slider:1,2,3'],
+  ['.rg-tools [data-ix-act="undo"]', 'r-tools:1'], ['.rg-tools [data-ix-act="clear"]', 'r-tools:2'],
+  ['.rg-hint', by(['r-cell:3', 'r-pens:1'], (el) => (el.textContent.includes('暗い色') ? 'r-cell:3' : 'r-pens:1'))],
+];
+const ALL_MAP = [...BASE,
+  ['.rg-pc', 'r-pcs:2'], ['.rg-view', 'r-all:3'], ['.rg-poslg', 'r-poslg:1'],
+  ['.rg-grid .rg-mks', 'r-cell:4,5'], ['.rg-grid', 'r-all:1+r-cell:5'], ['.rg-cmodes', 'r-all:2'], ['.rg-hint', 'r-all:1'],
+];
 addScreens(['range', 'rangeall'], { map: { range: RANGE_MAP, rangeall: ALL_MAP }, tips: TIP_DEFS });

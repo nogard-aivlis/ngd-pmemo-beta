@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { APP_VERSION } from '../version.js';
 import { IS_BETA } from '../channel.js';
 import { sysBodyHTML, sysTabsHTML } from './system.js';
-import { addScreens, tame, ico } from './infoTap.js';
+import { addScreens, tame, ico, by } from './infoTap.js';
 
 const PRIV_DAY = '2026-12-20';
 const R = (name, h, v, p, to, t, fo, ff, kind = 'anon') => ({ who: kind === 'me' ? { kind: 'me' } : { kind: 'anon', aid: `ix-${name}` }, name, h, v, p, to, t, fo, ff });
@@ -109,14 +109,24 @@ const TIP_DEFS = () => ({
   ] },
 });
 
-// 押す所 → 説明（上から順に調べる。細かいものを先に）
-const HEAD = [['.page-bar, .sys-tabs', 's-top']];
+// 押す所 → 説明の行（上から順に調べる。細かいものを先に。v1.65.3〜 押した部品の行だけ。押す部品がない行は関係の深い行と一緒に）
+// 赤い点は見本に出ないことがあるので、タブの説明と一緒に
+const HEAD = [['.page-bar .ic', 's-top:1'], ['.sys-head-ver', 's-top:2'], ['.sys-tabs', 's-top:3,4']];
+/** 段階の −／＋ の行：中の操作の目印で決める */
+const stepRow = by(['s-hour:1', 's-scale:1', 's-hands:1', 's-fade:1', 's-mark:1'], (el) => {
+  const act = el.querySelector('.stepper [data-ix-act]')?.dataset.ixAct;
+  return { hour: 's-hour:1', ls: 's-scale:1', hm: 's-hands:1', fm: 's-fade:1', mk: 's-mark:1' }[act] || null;
+});
 const MAPS = {
-  'sys-base': [...HEAD, ['[data-ix-act="me"]', 's-me'], ['[data-ix-act="tags"], [data-ix-act="affs"], [data-ix-act="rates"]', 's-names'],
-    ['[data-ix-act="hour"], .sys-row-static', 's-hour'], ['[data-ix-act="backup"]', 's-backup'], ['.sys-foot', 's-data']],
-  'sys-list': [...HEAD, ['.sys-ls-sample', 's-lsample'], ['[data-ix-act="ls"]', 's-scale'], ['[data-ix-act="hm"]', 's-hands'], ['[data-ix-act="fm"]', 's-fade'],
-    ['.sys-row-static:nth-of-type(1)', 's-scale'], ['.sys-row-static:nth-of-type(2)', 's-hands'], ['.sys-row-static:nth-of-type(3)', 's-fade']],
-  'sys-table': [...HEAD, ['[data-ix-act="shops"]', 's-shops'], ['.sys-tk-sample', 's-tsample'], ['.tkc-row', 's-color'], ['.sys-row-static', 's-mark']],
-  'sys-priv': [...HEAD, ['.sys-note, .pv-days, .pv-wrap, .pv-btns, .pv-hint, .dt-none', 's-priv']],
+  'sys-base': [...HEAD, ['[data-ix-act="me"]', 's-me:1'], ['[data-ix-act="tags"]', 's-names:1'], ['[data-ix-act="affs"]', 's-names:2'], ['[data-ix-act="rates"]', 's-names:3'],
+    // バックアップの中の項目は、この画面では押す所がないので、バックアップの行でまとめて出す（「最終」だけは分ける）
+    ['[data-ix-act="backup"] small', 's-backup:1'], ['[data-ix-act="backup"]', 's-backup'],
+    ['.sys-row-static:not(.tkc-row)', stepRow], ['.sys-foot', 's-data:1,2']],
+  'sys-list': [...HEAD, ['.sys-ls-sample', 's-lsample:1'], ['.sys-row-static', stepRow]],
+  'sys-table': [...HEAD, ['[data-ix-act="shops"]', 's-shops:1,2'], ['.sys-tk-sample', 's-tsample:1'],
+    ['.tkc-row', by(['s-color:1', 's-color:2', 's-color:3'], (el) => `s-color:${{ felt: 1, seat: 2, dealer: 3 }[el.querySelector('[data-k]')?.dataset.k] || 1}`)],
+    ['.sys-row-static', stepRow]],
+  'sys-priv': [...HEAD, ['.pv-days, .sys-note, .dt-none', 's-priv:1'], ['[data-ix-act="priv-copy"]', 's-priv:3'], ['[data-ix-act="priv-csv"]', 's-priv:4'],
+    ['.pv-hint', by(['s-priv:2', 's-priv:3,4'], (el) => (el.textContent.includes('コピー') ? 's-priv:3,4' : 's-priv:2'))], ['.pv-wrap', 's-priv:2']],
 };
 addScreens(Object.keys(MAPS), { map: MAPS, tips: TIP_DEFS });

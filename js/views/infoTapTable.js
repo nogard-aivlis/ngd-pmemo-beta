@@ -4,7 +4,7 @@ import { state } from '../store.js';
 import { newTable, layout } from '../track.js';
 import { icon } from '../icons.js';
 import { stageHTML, placeStage, pickSheetHTML, profileHead, splitHead, statsHead } from './table.js';
-import { addScreens, tame, withSample, samplePlayer, ico, hhIco, chipAff, chipTag, combo } from './infoTap.js';
+import { addScreens, tame, withSample, samplePlayer, ico, hhIco, chipAff, chipTag, combo, by } from './infoTap.js';
 import { TK, tk } from './info.js';
 import { cardHTML } from '../cards.js';
 import { rfiAllMiniHTML } from './rangeList.js';
@@ -234,16 +234,32 @@ const TIP_DEFS = () => ({
   ] },
 });
 
-/** 押した所から説明の種類を決める（細かいものから順に見る） */
+/** 押した所から出す説明の行を決める（細かいものから順に見る。v1.65.3〜 押した部品の行だけ。押す部品がない行は関係の深い行と一緒に） */
+const txt = (el) => el.textContent.replace(/\s+/g, '').trim();
 const TABLE_MAP = [
-  ['.tk-mk', 't-mark'], ['.tk-tmp-tag, .tk-seat.is-tmp', 't-tmp'], ['.tk-seat.is-empty', 't-empty'], ['.tk-seat.is-away', 't-away'], ['.tk-seat', 't-seat'],
-  ['.tk-pill', 't-pill'], ['.tk-dbtn, .tk-coins', 't-dcoin'], ['.tk-shop', 't-shop'], ['.tk-rate', 't-rate'], ['.tk-board', 't-board'],
-  ['.tk-hands', 't-clock'], ['.tk-hh, .tk-cam, .tk-data', 't-btns'], ['.tk-dealer-wrap', 't-dealer'],
-  ['.tk-checks', 't-checks'], ['.tk-btns', 't-next'], ['.page-bar', 't-top'],
+  // マーカー・アクション・D とコイン・札・分割の例は、決まった場所になく探しにくいので、まとめて出す（ユーザー指定）
+  ['.tk-mk', 't-mark'],
+  ['.tk-seat.is-tmp', 't-tmp:1,2'], ['.tk-seat.is-empty', 't-empty:1'], ['.tk-seat.is-away', 't-away:1'],
+  ['.tk-seat .tk-act', 't-seat:2,3,4'],
+  // 名前なしの人（？）は、席のメニューの「名前なしの人」の行も一緒に
+  ['.tk-seat', by(['t-seat:1,5,6+m-rows:4', 't-seat:1,5'], (el) => (el.querySelector('.tk-r1 b')?.textContent.trim() === '？' ? 't-seat:1,5,6+m-rows:4' : 't-seat:1,5'))],
+  ['.tk-pill', 't-pill'],
+  ['.tk-dbtn, .tk-coins', 't-dcoin'],
+  ['.tk-shop b', 't-shop:1,3,4'], ['.tk-shop', 't-shop:1,2'], ['.tk-rate', 't-rate:1'], ['.tk-board', 't-board:1'],
+  ['.tk-hands', 't-clock:1'], ['.tk-hh', 't-btns:1,2'], ['.tk-cam', 't-btns:3'], ['.tk-data', 't-btns:4'], ['.tk-dealer-wrap', 't-dealer:1'],
+  ['.tk-checks label', by(['t-checks:1', 't-checks:2'], (el) => (txt(el).includes('ストラドル') ? 't-checks:1' : 't-checks:2'))],
+  ['.tk-next', 't-next:1'], ['.tk-back', 't-next:2'],
+  ['.tk-reset', 't-top:1'], ['.tk-size', 't-top:2'], ['.page-bar [data-ix-act="close"]', 't-top:3'],
 ];
 const MENU_MAP = [
-  ['.tk-m-name, .tk-m-sub', 'm-name'], ['.tk-m-cards', 'm-cards'], ['.tk-m-tools', 'm-tools'], ['.tk-m-rg', 'm-rg'],
-  ['.tk-m-chips, .tk-m-traits, .tk-m-prof-l', 'm-prof'], ['.tk-sp', 'm-split'], ['.tk-st', 'm-stats'], ['.tk-m-row', 'm-rows'],
+  ['.tk-m-name', 'm-name:1'], ['.tk-m-sub', 'm-name:2'], ['.tk-m-cards', 'm-cards:1'],
+  ['[data-ix-act="t-image"]', 'm-tools:1'], ['[data-ix-act="t-range"]', 'm-tools:2'], ['[data-ix-act="t-edit"]', 'm-tools:3'],
+  // 小さな統合レンジ表があるときは格子のボタンが出ないので、その説明も一緒に
+  ['.tk-m-rg', 'm-rg:1+m-tools:2'],
+  ['.tk-m-chips', 'm-prof:1'], ['.tk-m-traits', 'm-prof:2'],
+  ['.tk-sp', 'm-split'],
+  ['.tk-st > div', by(['m-stats:2', 'm-stats:1'], (el) => (el.querySelector('small')?.textContent.trim() === 'ハンド' ? 'm-stats:2' : 'm-stats:1'))],
+  ['.tk-m-row', by(['m-rows:1', 'm-rows:2', 'm-rows:3'], (el) => ({ button: 'm-rows:1', away: 'm-rows:2', back: 'm-rows:2' }[el.dataset.v] || 'm-rows:3'))],
 ];
 
 addScreens(['table', 'menu'], { map: { table: TABLE_MAP, menu: MENU_MAP }, tips: TIP_DEFS, mount: (el) => { if (el.dataset.ixScreen === 'table') mountTable(el); } });

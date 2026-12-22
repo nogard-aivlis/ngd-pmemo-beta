@@ -1506,3 +1506,6 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .ix-smp .tk-hands .tk-clock { font-size: 12px; }
 .ix-smp .tk-board { gap: 2px; padding: 2px 3px; }
 .ix-smp .tk-board .pc { min-width: 14px; }
+
+/* v1.65.3 インフォメーションの確認画面：[M] ／ [HH] の印も押して調べられるように（アプリでは押せない飾り） */
+.ix-screen .pl-marks, .ix-screen .pl-marks .mark { pointer-events: auto; }
