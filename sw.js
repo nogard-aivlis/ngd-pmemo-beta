@@ -1,6 +1,6 @@
 // オフライン対応：アプリのファイルを端末に保存しておく
 // 更新時は VERSION を変える（変えなくても、次回起動時に裏で最新に入れ替わる）
-const VERSION = 'v1.65.2'; // js/version.js の APP_VERSION と同じにする
+const VERSION = 'v1.65.3'; // js/version.js の APP_VERSION と同じにする
 // 配信先（js/channel.js と同じ。テスト用アプリは tools/publish-beta.sh が 'beta' に書き換える。v64〜）
 const CHANNEL = 'beta';
 // 本番 ngd-pmemo-v64 ／ テスト用 ngd-pmemo-beta-v64（同じドメインなので、お互いのキャッシュを消さないよう名前の形を分ける）
@@ -20,6 +20,11 @@ const FILES = [
   'css/style.css',
   'js/app.js',
   'js/version.js',
+  'js/views/infoTap.js',
+  'js/views/infoTapTable.js',
+  'js/views/infoTapHH.js',
+  'js/views/infoTapRange.js',
+  'js/views/infoTapEtc.js',
   'js/channel.js',
   'js/changelog.js',
   'js/whatsNew.js',
@@ -136,4 +141,4 @@ self.addEventListener('notificationclick', (e) => {
   );
 });
 
-// テスト用の配信：12/22 09:31
+// テスト用の配信：12/22 12:53

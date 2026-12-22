@@ -53,11 +53,11 @@ function page(title, renderBody, onClick, onMount, { tabs = null, head = '' } = 
 // v1.64.0〜「プライベート卓」（ユーザー指定）
 const SYS_TABS = [{ id: 'base', label: '基本' }, { id: 'list', label: '一覧' }, { id: 'table', label: '計測卓' }, { id: 'priv', label: 'プライベート卓' }];
 let sysTab = 'base';
-const sysTabsHTML = () => SYS_TABS.map((t) => `<button class="tab ${t.id === sysTab ? 'active' : ''}" data-act="sys-tab" data-tab="${t.id}">${t.label}${t.id === 'base' && backupDue() ? '<i class="alert-dot"></i>' : ''}</button>`).join('');
+export const sysTabsHTML = (cur = sysTab) => SYS_TABS.map((t) => `<button class="tab ${t.id === cur ? 'active' : ''}" data-act="sys-tab" data-tab="${t.id}">${t.label}${t.id === 'base' && backupDue() ? '<i class="alert-dot"></i>' : ''}</button>`).join('');
 
-export function openSystem() {
-  sysTab = 'base';
-  page('システム', () => ({
+/** システムのタブの中身（v1.65.3〜 インフォメーションの見本でも使う。privDay＝プライベート卓の見本で出す日付） */
+export function sysBodyHTML(tab, { privDay = null } = {}) {
+  return ({
     base: () => `${betaGroupHTML()}
     <div class="sys-group">
       <button class="sys-row" data-act="me"><span>自分<small>${statRates(state.me.stats).hands ? `VPIP ${statLineText(statRates(state.me.stats))}` : '計測卓の自分の数字'}</small></span><em>${esc(myName())}</em>${icon.chevron}</button>
@@ -127,8 +127,13 @@ export function openSystem() {
       ${tkSampleHTML()}
     </div>
 `,
-    priv: privTabHTML,
-  })[sysTab](),
+    priv: () => privTabHTML(privDay),
+  })[tab]();
+}
+
+export function openSystem() {
+  sysTab = 'base';
+  page('システム', () => sysBodyHTML(sysTab),
   async (b, draw) => {
     switch (b.dataset.act) {
       case 'tags': openNameList('tags', draw); break;
@@ -199,7 +204,7 @@ export function openSystem() {
         b.closest('.sys-tabs')?.nextElementSibling?.scrollTo?.(0, 0); // タブを変えたら一番上から
         break;
     }
-  }, null, { tabs: sysTabsHTML, head: `<span class="sys-head-ver" aria-label="バージョン">${APP_VERSION}${IS_BETA ? ' β' : ''}</span>` });
+  }, null, { tabs: () => sysTabsHTML(), head: `<span class="sys-head-ver" aria-label="バージョン">${APP_VERSION}${IS_BETA ? ' β' : ''}</span>` });
 }
 
 /**
@@ -460,15 +465,17 @@ async function copyFromProd(refresh) {
 // 自分・REG の人・名前なしも含めて全員出す（ユーザー指定。卓の数字の一覧・コピーとは違う）
 let privSel = null; // 選んでいる日付（なければ一番新しい日）
 const privDaysList = () => (state.privDays || []).map((d) => d.day);
-function privTabHTML() {
+function privTabHTML(fixed = null) {
   const days = privDaysList();
-  if (!days.includes(privSel)) privSel = days[0] || null;
-  const rows = privSel ? privDayRows(privSel) : [];
+  // fixed：見本で出す日付（選んでいる日付 privSel は変えない）
+  if (!fixed && !days.includes(privSel)) privSel = days[0] || null;
+  const sel = fixed || privSel;
+  const rows = sel ? privDayRows(sel) : [];
   const f = (x) => (x == null ? '-' : String(x));
   return `
     <p class="hint sys-note">店舗が「プライベート」の計測卓で数えた数字を、日付ごとに残します（新しい日付から10日分）。自分・REG の人・名前なしも含めて全員出します。プライベート卓では額を聞かず、RFI などの記録も作りません。</p>
     ${days.length ? `
-    <div class="pv-days" role="group" aria-label="日付">${days.map((d) => `<button class="chip chip-toggle ${d === privSel ? 'on' : ''}" data-act="priv-day" data-day="${d}">${privDayLabel(d)}</button>`).join('')}</div>
+    <div class="pv-days" role="group" aria-label="日付">${days.map((d) => `<button class="chip chip-toggle ${d === sel ? 'on' : ''}" data-act="priv-day" data-day="${d}">${privDayLabel(d)}</button>`).join('')}</div>
     <div class="tk-dl-wrap pv-wrap"><table class="tk-dl-table pv-table">
       <thead><tr><th class="tk-dl-name">名前</th><th>VPIP</th><th>PFR</th><th>3bet</th><th>Ft3</th><th>ハンド</th></tr></thead>
       <tbody>${rows.map((r) => `<tr${r.me ? ' class="pv-me"' : ''}>
