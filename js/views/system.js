@@ -14,7 +14,7 @@ import { backupDue, syncBackupNotice, setBackupNotify, notifySupported, BACKUP_D
 import { infoButtonHTML } from './info.js';
 import { appNamesHTML, addAppName, removeAppName } from './appNames.js';
 import { statRates, statLineText, statsTableHTML, myName, privDayRows, privDayLabel, privExportText } from '../track.js';
-import { shopList, setsOf, setRowHTML, openRakeSetForm } from './rakeSets.js';
+import { setShopList, setsOf, setRowHTML, openRakeSetForm } from './rakeSets.js';
 
 const up = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
 const down = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
@@ -409,9 +409,9 @@ function openRates(refreshParent) {
 // ---------- 店舗・レート・レーキの組（v52〜） ----------
 function openShops(refreshParent) {
   page('店舗・レート・レーキ', () => {
-    const shops = shopList().filter((a) => setsOf(a.id).length);
+    const shops = setShopList().filter((a) => setsOf(a.id).length);
     return `
-    <p class="hint sys-note">計測卓で店舗を選ぶと、その店舗の組（レートとレーキ）が出ます。押すと修正・削除できます。店舗は所属から選びます（REG 以外）。</p>
+    <p class="hint sys-note">計測卓で店舗を選ぶと、その店舗の組（レートとレーキ）が出ます。押すと修正・削除できます。店舗は所属から選びます（REG・プライベート以外）。</p>
     ${shops.length ? shops.map((a) => `
       <h2 class="sys-sub">${esc(a.name)}</h2>
       <div class="rk-list">${setsOf(a.id).map((e) => setRowHTML(e)).join('')}</div>`).join('') : '<div class="dt-none">まだありません</div>'}

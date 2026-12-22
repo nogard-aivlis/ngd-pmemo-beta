@@ -183,14 +183,15 @@ function shopSheet({ onChange, say }) {
             ${shopList().map((a) => `<button class="chip chip-toggle ${sh?.aff.id === a.id ? 'on' : ''}" data-act="shop" data-id="${a.id}">${esc(a.name)}</button>`).join('')}
             <button class="chip chip-toggle chip-add" data-act="shop-new">＋ 新しい店舗</button>
           </div>
-          ${sh ? `
+          ${sh && isPrivAff(sh.aff) ? `
+            <div class="dt-none rk-priv">プライベートは額を聞かないので、レート・レーキはありません</div>` : sh ? `
             <div class="rk-lbl">レート・レーキ（押すと卓に入る）</div>
             <div class="rk-list">${setsOf(sh.aff.id).map((e) => setRowHTML(e, { on: sh.set?.id === e.id, act: 'pick-set', mark: true })).join('') || '<div class="dt-none">まだ組がありません</div>'}</div>
             <button class="btn btn-block rk-add" data-act="set-add">＋ ${esc(sh.aff.name)} の組を追加</button>` : `
             <div class="rk-lbl">レート（店舗を選ばずにレートだけ決める）</div>
             <div class="rk-list">${[...state.rates].sort(compareRate).map((r) => `<div class="rk-row ${same(r) ? 'on' : ''}"><button class="rk-main" data-act="pick-rate" data-id="${r.id}"><span class="rk-mark">${same(r) ? '●' : ''}</span><b class="rk-rate">${esc(rateLabel(r, true))}</b></button></div>`).join('')}</div>
             <button class="btn btn-block rk-add" data-act="rate-new">＋ レートを追加</button>`}
-          <small class="hint rk-hint">レートは記録と HH 入力に使います。ほかの入力の「次からのレート」も同じになります</small>
+          ${sh && isPrivAff(sh.aff) ? '' : '<small class="hint rk-hint">レートは記録と HH 入力に使います。ほかの入力の「次からのレート」も同じになります</small>'}
           <div class="rk-btns">
             ${sh ? '<button class="btn" data-act="shop-off">店舗を外す</button>' : ''}
             <button class="btn" data-act="close">閉じる</button>
@@ -202,7 +203,8 @@ function shopSheet({ onChange, say }) {
         const n = setTableShop(t, id);
         onChange();
         added(n, tableShop(t));
-        draw();
+        // プライベートはレート・レーキを選ばないので、選んだらすぐ閉じる（v1.65.2〜。AI 判断）
+        if (isPrivTable(t)) close(); else draw();
       };
       el.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-act]');
@@ -320,7 +322,7 @@ async function shareSeatImage(t, s) {
     blob = await seatImageBlob({
       name: p.name,
       when: `${now.getMonth() + 1}/${now.getDate()} ${now.getHours()}:${pad(now.getMinutes())}`,
-      where: [sh?.aff.name, r ? rateLabel(r) : null].filter(Boolean).join(' '),
+      where: [sh?.aff.name, r && !isPrivTable(t) ? rateLabel(r) : null].filter(Boolean).join(' '), // プライベートはレートなし（v1.65.2〜。AI 判断）
       chips: [
         ...p.affiliationIds.map((id) => ({ text: affName(id), aff: true })),
         ...state.tags.filter((tg) => p.tagIds.includes(tg.id)).map((tg) => ({ text: tg.name, aff: false })),
@@ -565,7 +567,7 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
             <div class="tk-felt"></div>
             <div class="tk-center">
               ${shopHTML(t)}
-              <button class="tk-rate" data-act="rate" aria-label="レートを切り替える">${rate ? esc(rateLabel(rate)) : 'レート'} ▾</button>
+              ${isPrivTable(t) ? '' /* プライベートはレートを出さない（v1.65.2〜。額を聞かないため。ユーザー指定） */ : `<button class="tk-rate" data-act="rate" aria-label="レートを切り替える">${rate ? esc(rateLabel(rate)) : 'レート'} ▾</button>`}
               <button class="tk-board" data-act="board" aria-label="ボードを入力">${[0, 1, 2, 3, 4].map((k) => cardHTML(t.board[k])).join('')}</button>
             </div>
             <div class="tk-hands"><b class="tk-clock">${clockText()}</b>今日 ${t.hands}ハンド</div>
