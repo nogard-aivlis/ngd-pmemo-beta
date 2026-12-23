@@ -907,23 +907,29 @@ export function tableStatRows(t, now = new Date()) {
   // プライベート卓はレートを出さない（v1.65.2〜。卓でもレートを出さないため。AI 判断）
   const head = [`${now.getMonth() + 1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, sh?.aff.name, r && !isPrivTable(t) ? rateLabel(r) : null].filter(Boolean).join(' ');
   const f = (x) => (x == null ? '-' : String(x));
+  // プライベート卓は、自分・REG の人も入れて全員、数字は今日のプライベート卓で数えた分（state.privDays の今日。v1.66.2〜。ユーザー指定）
+  const priv = isPrivTable(t);
+  const today = priv ? (state.privDays || []).find((x) => x.day === businessDay()) : null;
+  const privStats = (k) => (today?.rows[k] ? { x: today.rows[k] } : {});
   const rows = [];
   t.seats.forEach((s, i) => {
-    if (!s || s.kind === 'me') return;
+    if (!s || (s.kind === 'me' && !priv)) return;
     let name, stats;
-    if (s.kind === 'player') {
+    if (s.kind === 'me') {
+      name = myName(); stats = privStats('me');
+    } else if (s.kind === 'player') {
       const p = findPlayer(s.id);
-      if (!p || regPlayer(p)) return;
-      name = p.name; stats = p.stats;
+      if (!p || (!priv && regPlayer(p))) return;
+      name = p.name; stats = priv ? privStats(`p:${p.id}`) : p.stats;
     } else {
       const a = t.anons?.[s.aid];
-      name = a?.name || '名前なし'; stats = a?.stats;
+      name = a?.name || '名前なし'; stats = priv ? privStats(`a:${s.aid}`) : a?.stats;
     }
     const st = statRates(stats || {});
-    rows.push({ seat: i, name, away: !!s.away, stats: st.hands ? `${f(st.vpip)}/${f(st.pfr)}/${f(st.tb)}/${f(st.ft3)}` : null, hands: st.hands,
+    rows.push({ seat: i, name, me: s.kind === 'me', away: !!s.away, stats: st.hands ? `${f(st.vpip)}/${f(st.pfr)}/${f(st.tb)}/${f(st.ft3)}` : null, hands: st.hands,
       vals: [st.vpip, st.pfr, st.tb, st.ft3].map(f) }); // vals：一覧の表の列（v56〜）
   });
-  return { head, rows };
+  return { head, rows, priv };
 }
 /**
  * 卓の数字をチャット（Discord など）に貼る文字（v56〜。ユーザーが B 案を選択）

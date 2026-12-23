@@ -131,12 +131,12 @@ const startHTML = () => [
     ]) + gdScreen(gdFelt(`${gdSeat(5, '？', 'HJ', 'f')}${gdArrow}${gdSeat(5, '？', 'HJ', 'r')}${gdArrow}${gdSeat(5, '？', 'HJ', 'c')}`))
     + gdSub('⑤ 2回目のアクションは 3bet への対応まで') + gdOl([
       '席に入れるのは、1人1つ目のアクションだけ',
-      'オープンした人が 3bet されたら、その人の札（「500・3bet に ?」）を押し、数字入力の下の fold / call / 4bet で対応を入れる（cold 4bet を受けたら 5bet）',
+      'オープンした人が 3bet されたら、その人の札（「500・3bet に ?」）を押し、数字入力の下の fold / call / 4bet で対応を入れる（cold 4bet を受けたら 5bet）。3bet の数字入力で OK を押すと、この入力が自動で開く（プライベート卓は 3bet にしたとき）',
       'ここまでで RFI の記録（3bet への対応）と Ft3 に入る。その先のアクションは HH で入れる',
     ]) + gdScreen(`<div class="gd-felt gd-felt-col">${gdSeat(3, '？', 'CO', 'r')}${gdHL('<span class="tk-pill">500・3bet に ?</span>')}
       <div class="tk-pad"><div class="tk-pad-head"><span class="tk-pad-grip">⋮⋮</span><span class="tk-pad-title">3番 ？（CO）</span></div>
         <div class="tk-pad-label">オープン額</div><div class="tk-pad-disp"><small>2.5bb</small><b>500</b></div>
-        <div class="tk-pad-label">3bet（6番）に</div>${gdHL('<div class="tk-pad-resp"><button tabindex="-1">fold</button><button tabindex="-1">call</button><button tabindex="-1">4bet</button></div>')}</div></div>`)
+        <div class="tk-pad-label">3bet（6番）に</div>${gdHL('<div class="tk-pad-resp"><button tabindex="-1">4bet</button><button tabindex="-1">call</button><button tabindex="-1">fold</button></div>')}</div></div>`)
     + gdSub('⑥ 次へ・戻る') + gdOl([
       '1ハンド終わったら「次へ」：数えて保存し、ボタンが次の席へ動く。RFI・cc・3cc・3bet・リンプの記録も自動でできる（ハンドは空）',
       '間違えたら「戻る」（5回まで。そのハンドで作った記録も消える）',

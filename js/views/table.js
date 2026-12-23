@@ -724,7 +724,7 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
           ${need.noAmt ? '' : `<div class="tk-pad-label">${need.role}</div>
           <div class="tk-pad-disp"><small>${esc(bbText(amt, rate))}</small><b>${amt ? amt.toLocaleString() : '0'}</b></div>`}
           ${need.resp ? `<div class="tk-pad-label">${respLabel(need)}（${need.vs + 1}番）に</div>
-          <div class="tk-pad-resp">${['f', 'c', 'r'].map((a) => `<button class="${resp === a ? 'on' : ''}" data-resp="${a}">${respText(need, a)}</button>`).join('')}</div>` : ''}
+          <div class="tk-pad-resp">${['r', 'c', 'f'].map((a) => `<button class="${resp === a ? 'on' : ''}" data-resp="${a}">${respText(need, a)}</button>`).join('')}</div>` : ''}
           ${need.noAmt ? '' : `<div class="tk-pad-keys">${PAD_KEYS.map((k) => `<button data-key="${k}" ${k === 'del' ? 'aria-label="1文字消す"' : ''}>${k === 'del' ? '⌫' : k}</button>`).join('')}</div>`}
           <button class="tk-pad-ok" data-pad-act="close">OK</button>
         </div>`;
@@ -847,6 +847,7 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
 
       /**
        * 卓の数字の一覧（v56〜。ユーザー指定）：今座っている人（自分・REG の人を除く。一時離席は入れる）の数字。コピーと同じ中身
+       * プライベート卓は自分・REG の人も入れて全員、数字は今日のプライベート卓で数えた分（v1.66.2〜。ユーザー指定。自分の行は色付き＝AI 判断）
        * 下の「コピー」で Discord などに貼る文字をクリップボードへ。コピーできなければ、文字を選んでコピーする欄を出す
        */
       const openStatList = () => {
@@ -854,18 +855,18 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
           cls: 'tk-side',
           render(el2, close) {
             const t = ensureTable();
-            const { head, rows } = tableStatRows(t);
+            const { head, rows, priv } = tableStatRows(t);
             el2.innerHTML = `<div class="sheet-grip"></div>
               <h2 class="sheet-title">卓の数字<small class="tk-m-sub">${esc(head)}</small></h2>
               ${rows.length ? `<div class="tk-dl-wrap"><table class="tk-dl-table">
                   <thead><tr><th class="tk-dl-no">席</th><th class="tk-dl-name">名前</th><th>VPIP</th><th>PFR</th><th>3bet</th><th>Ft3</th><th>ハンド</th></tr></thead>
-                  <tbody>${rows.map((x) => `<tr>
+                  <tbody>${rows.map((x) => `<tr class="${x.me ? 'tk-dl-me' : ''}">
                     <td class="tk-dl-no">${x.seat + 1}</td>
                     <td class="tk-dl-name">${esc(x.name)}</td>
                     ${x.hands ? x.vals.map((v) => `<td>${esc(v)}</td>`).join('') + `<td class="tk-dl-h">${x.hands}</td>` : '<td>-</td><td>-</td><td>-</td><td>-</td><td class="tk-dl-h">0</td>'}</tr>`).join('')}</tbody>
                 </table></div>
-                <small class="hint tk-m-hint">数字は %（四捨五入）。「-」はまだ数える機会がない。自分と REG の人は出しません</small>`
-              : '<div class="dt-none">表示する人がいません（自分と REG の人は出しません）</div>'}
+                <small class="hint tk-m-hint">数字は %（四捨五入）。「-」はまだ数える機会がない。${priv ? 'プライベート卓は、今日この卓で数えた分を全員出します' : '自分と REG の人は出しません'}</small>`
+              : `<div class="dt-none">${priv ? '表示する人がいません' : '表示する人がいません（自分と REG の人は出しません）'}</div>`}
               <div class="tk-dl-fallback"></div>
               <div class="rk-btns"><button class="btn" data-act="close">閉じる</button>${rows.length ? `<button class="btn btn-primary tk-dl-copy" data-act="copy">${icon.copy}コピー</button>` : ''}</div>`;
             el2.addEventListener('click', async (e) => {
@@ -1008,6 +1009,9 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
         say('卓をリセットしました');
       };
 
+      /** 席 i の 3bet（cold 4bet）に対応する、オープンの人の席（対応がまだのときだけ。なければ null） */
+      const respNext = (t, i) => pillNeeds(t, layout(t)).find((n) => n.resp && n.vs === i && n.seat !== i && !t.resp[n.seat])?.seat ?? null;
+
       /** 小さな数字入力のボタン */
       const onPad = (e) => {
         const t = ensureTable();
@@ -1029,7 +1033,15 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
           save();
           return true;
         }
-        if (e.target.closest('[data-pad-act="close"]')) { closePad(); draw(); return true; }
+        if (e.target.closest('[data-pad-act="close"]')) {
+          // 3bet（cold 4bet）の数字入力で OK を押したら、オープンの人の対応（fold / call / 4bet）の入力をすぐ開く（v1.66.2〜。ユーザー指定。額が空でも開く）
+          // × で閉じたとき・対応がもう入っているときは開かない（AI 判断）
+          if (e.target.closest('.tk-pad-ok')) {
+            const next = respNext(t, i);
+            if (next != null) { padSeat = null; padPos = null; openPad(next); return true; }
+          }
+          closePad(); draw(); return true;
+        }
         return !!e.target.closest('.tk-pad');
       };
       // 小さな数字入力を ⋮⋮（上の帯）でずらす
@@ -1069,6 +1081,8 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
           // raise にして額がまだなら、すぐに小さな数字入力を開く（v54〜。ユーザー指定。札が出る席＝オープン・3bet・cold 4bet だけ）
           // プライベート卓は額を聞かないので開かない（v1.64.0〜）
           if (t.acts[i] === 'r' && !(Number(t.amts?.[i]) > 0) && pillNeeds(t, layout(t)).some((n) => n.seat === i && !n.noAmt)) { commit(); openPad(i); }
+          // プライベート卓は 3bet（cold 4bet）にしたら、オープンの人の対応の入力をすぐ開く（v1.66.2〜。ユーザー指定）
+          else if (t.acts[i] === 'r' && isPrivTable(t) && respNext(t, i) != null) { commit(); padSeat = null; padPos = null; openPad(respNext(t, i)); }
           else save();
           return;
         }

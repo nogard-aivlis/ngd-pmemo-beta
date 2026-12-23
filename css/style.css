@@ -1529,3 +1529,10 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .tk-es-act, .tk-es-box { border-color: #ffd54f; }
 .gd-es-title { display: flex; align-items: baseline; gap: 0; }
 .gd-es-title .tk-es-lead { margin-left: 12px; font-size: 11.5px; }
+
+/* ---------- 計測卓：卓の数字の一覧の自分の行（プライベート卓だけ出る。v1.66.2〜。システムのプライベート卓の表と同じく色付き。AI 判断） ---------- */
+.tk-dl-table tr.tk-dl-me td { color: var(--accent); font-weight: 700; }
+
+/* v1.66.2：3bet への対応のボタンを大きく（数字入力の幅いっぱい・縦に 4bet / call / fold。ユーザー指定） */
+.tk-pad-resp { grid-template-columns: 1fr; gap: 6px; }
+.tk-pad-resp button { height: 42px; font-size: 16px; border-width: 2px; }
