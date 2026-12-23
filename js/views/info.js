@@ -68,6 +68,14 @@ const gdSheet = (title, sub, rows) => `<div class="gd-sheet"><div class="gd-shee
   ? `<div class="tk-m-sep">${r.sep}</div>`
   : (() => { const h = `<button class="pick-row tk-m-row ${r.cls || ''}" tabindex="-1"><span class="pick-name">${r.label}</span></button>`; return r.n ? gdNum(r.n, h) : r.hl ? gdHL(h) : h; })())).join('')}</div>`;
 const gdSub = (t) => `<h3 class="gd-sub">${t}</h3>`;
+// 空席のメニューの見本（v1.66.1〜。座らせる人のボタン・タブ付きのプレイヤー一覧・ボタンの行を1枚に）
+const gdAct = (label, cls = '') => `<span class="tk-es-act ${cls}"><span class="pick-name">${label}</span></span>`;
+const gdPRow = (name, aff) => `<span class="pick-row"><span class="pick-name">${name}</span><span class="pp-aff">${aff}</span></span>`;
+const gdEmptySheet = () => `<div class="gd-sheet"><div class="gd-sheet-title gd-es-title">4番の席<small>空席</small><span class="tk-es-lead">座らせるプレイヤーを選んでください</span></div>
+  <div class="tk-es-acts gd-es-acts">${gdNum(1, gdAct('自分', 'tk-m-me'))}${gdNum(2, gdAct('名前なし'))}${gdAct('＋ 新規登録')}</div>
+  <div class="tk-es-box"><nav class="tabs tk-pp-tabs tk-es-tabs">${['全て', 'Club Ace', 'REG', '履歴'].map((x, k) => `<span class="tab ${k === 1 ? 'active' : ''}">${x}</span>`).join('')}</nav>
+    <div class="pick-list tk-es-list">${gdNum(3, gdPRow('たけし', 'Club Ace'))}${gdPRow('ゆうこ', 'Club Ace')}</div></div>
+  ${gdNum(6, '<span class="tk-es-btn"><span class="pick-name">ここをボタンにする（デッドボタン）</span></span>')}</div>`;
 // 記録を見る：一覧の枠の見本（見本のデータ。保存しない）
 function gdCardHTML() {
   const r = { sb: 100, bb: 200, ante: 0 }, D = 86400000, now = Date.now();
@@ -108,13 +116,12 @@ const startHTML = () => [
   ]) + gdScreen(gdTop('table'), 'gd-sc-top')
     + gdSub('② まずは名前なしで座らせる') + gdOl([
       '自分の席の「空席 ＋」を押して「自分」を選ぶ（自分の席がいつも一番下になる）',
-      'ほかの人の席は「名前なし（あとで登録できます）」で座らせておけば、すぐ数え始められる',
+      'ほかの人の席は「名前なし」で座らせておけば、すぐ数え始められる',
+      '登録済みの人は、その下の一覧から選ぶ（タブで店舗・REG・履歴に絞れる。今日この卓に座った人は一番上）',
       '名前はあとから付けられる：席を長押し →「新しく登録する」か「登録済みのプレイヤーに付け替える」。それまでに数えた数字と記録もその人に移る',
       'スクショがあれば、右上のカメラのボタンで名前を読み取って座らせることもできる（waitinglist か神田むさぽのアプリのスクショに対応）',
       'ボタンの席は、席のメニューの「ここをボタンにする」で決める（「次へ」で次の席に動く）',
-    ]) + gdScreen(gdFelt(gdSeat(4, '', '', '', { empty: true })) + gdSheet('4番の席', '空席', [
-      { sep: '座らせる' }, { label: '自分', cls: 'tk-m-me', n: 1 }, { label: '名前なし（あとで登録できます）', n: 2 }, { label: '新しく登録して座らせる' },
-      { sep: 'ボタン' }, { label: 'ここをボタンにする', n: 5 }]))
+    ]) + gdScreen(gdFelt(gdSeat(4, '', '', '', { empty: true })) + gdEmptySheet())
     + gdSub('③ 店舗を選ぶ') + gdOl([
       '卓の真ん中の「店舗 ?」を押して店舗を選び、組を押す（レートとレーキが入る）。座っている人にはその店舗の所属が付く',
     ]) + gdScreen(gdFelt(`${gdHL(TK.shopUnset)}${TK.rate}`), 'gd-sc-mid')

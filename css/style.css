@@ -1503,3 +1503,29 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 
 /* v1.65.3 インフォメーションの確認画面：[M] ／ [HH] の印も押して調べられるように（アプリでは押せない飾り） */
 .ix-screen .pl-marks, .ix-screen .pl-marks .mark { pointer-events: auto; }
+
+/* ---------- 計測卓：空席のメニュー（v1.66.1〜。座らせる人のボタン・タブ付きのプレイヤー一覧・ボタンの行を1枚に。どこまでがボタンか分かるよう枠で囲む。ユーザー指定） ---------- */
+.tk-es-acts { display: flex; gap: 6px; margin: 0 0 10px; }
+.tk-es-act { flex: 1 1 0; min-width: 0; min-height: 46px; display: flex; align-items: center; justify-content: center; padding: 8px 6px; border-radius: 10px; background: var(--surface2); border: 1px solid #5a6678; font-size: 14px; font-weight: 700; text-align: center; }
+.tk-es-act .pick-name { flex: none; max-width: 100%; white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+.tk-es-act:active, .tk-es-btn:active { background: #2e3743; }
+.tk-es-box { border: 1px solid #5a6678; border-radius: 12px; overflow: hidden; }
+.tk-es-tabs { margin: 0; padding: 8px 8px; background: #2a313c; border-bottom: 1px solid #5a6678; }
+.tk-es-list { max-height: min(40dvh, 360px); padding: 0 10px 2px; }
+.tk-es-list .tk-m-sep:first-child { padding-top: 8px; }
+.tk-es-list > .pick-row:last-child { border-bottom: 0; }
+.tk-es-list .pick-empty { padding: 14px 2px; }
+.tk-es-btn { display: flex; justify-content: center; width: 100%; margin-top: 10px; padding: 11px 8px; border-radius: 10px; background: var(--surface2); border: 1px solid #5a6678; font-size: 14px; font-weight: 600; }
+.tk-es-btn .pick-name { flex: none; }
+/* はじめにの見本（番号の丸を付けたボタン・行） */
+.gd-es-acts > .gd-num { flex: 1 1 0; min-width: 0; display: flex; margin: 0; }
+.gd-es-acts > .gd-num > .tk-es-act { flex: 1; }
+.gd-sheet .tk-es-list .gd-num { margin: 0; }
+.gd-sheet .tk-es-list .gd-num > .pick-row { padding-left: 28px; }
+/* 空席のメニュー：題の右に黄色の文字「座らせるプレイヤーを選んでください」、座らせる関係のボタンと一覧の枠も黄色に（v1.66.1〜。ユーザー指定。ボタンの行は座らせる関係ではないので今の色） */
+.tk-es-head { align-items: center; }
+.tk-es-head .sheet-title { flex: none; }
+.tk-es-lead { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: #ffd54f; line-height: 1.35; }
+.tk-es-act, .tk-es-box { border-color: #ffd54f; }
+.gd-es-title { display: flex; align-items: baseline; gap: 0; }
+.gd-es-title .tk-es-lead { margin-left: 12px; font-size: 11.5px; }

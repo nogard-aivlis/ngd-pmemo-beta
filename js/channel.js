@@ -4,7 +4,7 @@
 export const CHANNEL = 'beta';
 export const IS_BETA = CHANNEL === 'beta';
 // テスト用に配信した日時（tools/publish-beta.sh が書き込む。同じバージョンで何度も配信するので、どの配信かを見分ける）
-export const BUILD = '12/22 17:42';
+export const BUILD = '12/23 11:06';
 
 // IndexedDB の名前（本番の名前は変えない）
 export const PROD_DB_NAME = 'poker-memo';
