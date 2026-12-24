@@ -980,6 +980,15 @@ export function privExportText(days, sep = '\t') {
   }
   return lines.join(sep === ',' ? '\r\n' : '\n');
 }
+/**
+ * スプレッドシート用のコピー（v1.66.3〜。ユーザー指定）：その日の全員を1人1行、タブ区切り。見出しの行なし（すでにある表の下に貼るため。AI 判断）
+ * 列：日付・名前・ハンド数・コール回数（VPIP − PFR）・レイズ回数（PFR）・3bet 機会・3bet 回数・被3bet 回数（Ft3 の分母）・3bet への fold（Ft3 の分子）
+ */
+export function privSheetText(day) {
+  const cell = (v) => String(v ?? '').replace(/[\t\r\n]/g, ' ');
+  const date = day.replace(/-/g, '/'); // 日付は「2026/12/23」の形（ユーザー指定）
+  return privDayRows(day).map((r) => [date, r.name, r.h, Math.max(0, r.v - r.p), r.p, r.to, r.t, r.fo, r.ff].map(cell).join('\t')).join('\n');
+}
 
 /** 自分の名前（初期値は「自分」） */
 export const myName = () => (state.me.name || '').trim() || '自分';

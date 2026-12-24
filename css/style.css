@@ -1536,3 +1536,9 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 /* v1.66.2：3bet への対応のボタンを大きく（数字入力の幅いっぱい・縦に 4bet / call / fold。ユーザー指定） */
 .tk-pad-resp { grid-template-columns: 1fr; gap: 6px; }
 .tk-pad-resp button { height: 42px; font-size: 16px; border-width: 2px; }
+
+/* v1.66.3：計測卓の上の帯。× をやめて「計測卓」の右にメモ（一覧）へのボタン（ユーザー指定） */
+.page-bar h1.tk-title { flex: none; padding-left: 8px; }
+.page-bar .tk-memo { margin-right: auto; color: var(--text); border: 1px solid var(--line); border-radius: 9px; }
+/* v1.66.3：システムのプライベート卓「スプレッドシート用にコピー」（コピー・CSV の下に幅いっぱい） */
+.pv-sheet { width: 100%; margin: 0 0 4px; }

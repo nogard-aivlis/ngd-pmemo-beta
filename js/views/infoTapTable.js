@@ -68,8 +68,8 @@ let lastTable = null; // 置き場所を決めるときに使う見本の卓
 function tableScreen(t) {
   return `
     <header class="page-bar">
-      <button class="ic" data-act="close" aria-label="閉じる">${icon.close}</button>
-      <h1>計測卓</h1>
+      <h1 class="tk-title">計測卓</h1>
+      <button class="ic tk-memo" data-act="close" aria-label="メモ（一覧）へ">${icon.notes}</button>
       <button class="tk-reset" data-act="reset">リセット</button>
       <span class="tk-size" role="group" aria-label="席の数"><button class="on" data-act="size">9人</button><button data-act="size">10人</button></span>
     </header>
@@ -130,7 +130,7 @@ const TIP_DEFS = () => ({
   't-top': { no: 'T1', t: '上の帯', rows: [
     [TK.reset, 'リセット', '席を全て空席にする。計測した数値は残る'],
     [TK.size, '9人 ／ 10人', '席の数の切り替え'],
-    [ico(icon.close), '閉じる', '一覧に戻る（卓の状態は残る）'],
+    [ico(icon.notes), 'メモ', 'プレイヤーの一覧（メモ）に行く。卓の状態は残り、一覧の左上の卓のアイコンで戻れる。アプリを開くと最初に計測卓が出る'],
   ] },
   't-clock': { no: 'T2', t: '時刻とハンド数', rows: [
     [TK.clock, '時刻', '今の時刻と、今日数えたハンド数'],

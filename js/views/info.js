@@ -112,7 +112,8 @@ const startHTML = () => [
   ]) + gdScreen(`${gdSysBar('table')}<div class="gd-pad"><div class="sys-group">${gdRow('店舗・レート・レーキ', '計測卓で店舗を選ぶと出る組', '0件', 1)}</div>
     <div class="gd-center">${gdNum(2, '<button class="btn btn-block rk-add" tabindex="-1">＋ 組を追加</button>')}</div></div>`)),
   gdStep(4, '計測卓で数える', gdSub('① 卓を開く') + gdOl([
-    '一覧の左上の卓のアイコンを押す。9人卓（10人に切り替えられる）の卓が出る',
+    'アプリを開くと計測卓が出る。9人卓（10人に切り替えられる）',
+    'プレイヤーの一覧（メモ）へは「計測卓」の右のノートのアイコン、一覧から卓へは左上の卓のアイコンで行き来する',
   ]) + gdScreen(gdTop('table'), 'gd-sc-top')
     + gdSub('② まずは名前なしで座らせる') + gdOl([
       '自分の席の「空席 ＋」を押して「自分」を選ぶ（自分の席がいつも一番下になる）',

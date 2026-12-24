@@ -738,8 +738,8 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null }
         const padNeed = needs.find((n) => n.seat === padSeat);
         el.innerHTML = `
           <header class="page-bar">
-            <button class="ic" data-act="close" aria-label="閉じる">${icon.close}</button>
-            <h1>計測卓</h1>
+            <h1 class="tk-title">計測卓</h1>
+            <button class="ic tk-memo" data-act="close" aria-label="メモ（一覧）へ">${icon.notes}</button>
             <button class="tk-reset" data-act="reset">リセット</button>
             <span class="tk-size" role="group" aria-label="席の数"><button class="${t.size === 9 ? 'on' : ''}" data-act="size" data-v="9">9人</button><button class="${t.size === 10 ? 'on' : ''}" data-act="size" data-v="10">10人</button></span>
             ${infoButtonHTML('only-narrow', 'table')}
