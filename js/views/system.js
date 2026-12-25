@@ -20,9 +20,10 @@ const up = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="
 const down = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 
 // tabs：上のタブの HTML を返す関数（トップだけ。v62〜）。head：見出しの右に出すもの（トップのバージョン。v62〜）
-function page(title, renderBody, onClick, onMount, { tabs = null, head = '' } = {}) {
+function page(title, renderBody, onClick, onMount, { tabs = null, head = '', onClose = null } = {}) {
   openSheet({
     kind: 'page',
+    onClose,
     render(el, close) {
       el.innerHTML = `
         <header class="page-bar">
@@ -137,8 +138,9 @@ export function sysBodyHTML(tab, { privDay = null } = {}) {
   })[tab]();
 }
 
-export function openSystem() {
-  sysTab = 'base';
+// tab：最初に開くタブ（計測卓から開くときは 'table'。v1.67.1〜）。onClose：閉じたとき（計測卓の描き直し）
+export function openSystem({ tab = 'base', onClose = null } = {}) {
+  sysTab = SYS_TABS.some((x) => x.id === tab) ? tab : 'base';
   page('システム', () => sysBodyHTML(sysTab),
   async (b, draw) => {
     switch (b.dataset.act) {
@@ -212,7 +214,7 @@ export function openSystem() {
         b.closest('.sys-tabs')?.nextElementSibling?.scrollTo?.(0, 0); // タブを変えたら一番上から
         break;
     }
-  }, null, { tabs: () => sysTabsHTML(), head: `<span class="sys-head-ver" aria-label="バージョン">${APP_VERSION}${IS_BETA ? ' β' : ''}</span>` });
+  }, null, { tabs: () => sysTabsHTML(), head: `<span class="sys-head-ver" aria-label="バージョン">${APP_VERSION}${IS_BETA ? ' β' : ''}</span>`, onClose });
 }
 
 /**

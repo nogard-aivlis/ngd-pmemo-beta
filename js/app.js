@@ -266,7 +266,8 @@ async function boot() {
   navigator.serviceWorker?.ready.then(syncNotice).catch(() => {});
   // アプリを開いたら最初に計測卓を出す（v1.66.3〜。ユーザー指定。メモ＝一覧へは卓の上の帯のボタンで行く）
   // デモ（?demo。テスト用）は今まで通り一覧から。?demo&start=table で計測卓から（AI 判断）
-  if (!params.has('demo') || params.get('start') === 'table') openTable({ onToggle: onTableToggle, openDetail });
+  // 起動のときはすべらせずにすぐ出す（v1.67.1〜。右からすべって出るのが格好悪いため。ユーザー指定）
+  if (!params.has('demo') || params.get('start') === 'table') openTable({ onToggle: onTableToggle, openDetail, instant: true });
   // Android の共有メニューから画像を受け取った（sw.js の share-target → ?share=1 で開き直す）→ 計測卓で読み取る
   if (params.has('share')) {
     history.replaceState(history.state, '', location.pathname);
