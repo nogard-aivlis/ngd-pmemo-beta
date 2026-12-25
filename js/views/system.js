@@ -115,6 +115,12 @@ export function sysBodyHTML(tab, { privDay = null } = {}) {
       <button class="sys-row" data-act="shops"><span>店舗・レート・レーキ<small>計測卓で店舗を選ぶと出る組</small></span><em>${state.rakeSets.length}件</em>${icon.chevron}</button>
     </div>
     <div class="sys-group">
+      <div class="sys-row sys-row-static sys-flick-row">
+        <span>左右のフリックで切り替え<small>計測卓で左→右にはらうと一覧、一覧で右→左にはらうと計測卓（狭い画面だけ。画面の端からは使えません）</small></span>
+        <button class="switch ${state.settings.flick ? 'on' : ''}" data-act="flick" role="switch" aria-checked="${!!state.settings.flick}"><i></i></button>
+      </div>
+    </div>
+    <div class="sys-group">
       <div class="sys-row sys-row-static">
         <span>計測卓のマーカーの大きさ<small>分割ある人の R・I・O・B の丸</small></span>
         <div class="stepper">
@@ -154,6 +160,7 @@ export function openSystem() {
         draw();
         break;
       }
+      case 'flick': state.settings.flick = !state.settings.flick; commit(); draw(); break;
       case 'mk': {
         const n = MARK_SIZES.indexOf(markSize()) + Number(b.dataset.v);
         if (n < 0 || n >= MARK_SIZES.length) return;
