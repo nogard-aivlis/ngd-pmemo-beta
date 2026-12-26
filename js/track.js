@@ -400,7 +400,7 @@ export function undoHand(t) {
 }
 
 // ---------- 席の操作 ----------
-const sameWho = (s, who) => s && who && s.kind === who.kind && (who.kind === 'me' || (who.kind === 'player' ? s.id === who.id : s.aid === who.aid));
+export const sameWho = (s, who) => s && who && s.kind === who.kind && (who.kind === 'me' || (who.kind === 'player' ? s.id === who.id : s.aid === who.aid));
 
 /**
  * 席に座らせる（すでに別の席にいれば移動）。プレイヤーは同卓（★）も ON にし、卓の店舗の所属を足す（v52〜）
@@ -858,7 +858,7 @@ export function splitMarks(p, rate = null) {
  * 戻り値 [{ mark:'R'|'I'|'O'|'B', label:'RFI' | '3bet IP'（レートを渡さないときはレートも付ける）,
  *          groups:[{ size:'2.5'|'L', mark:'s'|'', hands:[['As','Kd'], …] }] }]（R、続けて I・O・B。groups は小さい順で L が先頭）
  */
-export function splitDetail(p, rate = null) {
+export function splitDetail(p, rate = null, { byAmt = false } = {}) {
   if (!p) return [];
   const rk = (r) => `${Number(r?.sb) || 0}-${Number(r?.bb) || 0}-${Number(r?.ante) || 0}`;
   const only = rate ? rk(rate) : null;
@@ -878,6 +878,17 @@ export function splitDetail(p, rate = null) {
     const num = (x) => (x.size === 'L' ? -1 : Number(x.size));
     return [...m.values()].filter((x) => x.g.size > 1).map((x) => ({ e: x.e, groups: [...x.g.values()].sort((a, b) => num(a) - num(b)) }));
   };
+  // size ごとにまとめる（小さい順。2種類以上でなくても返す）
+  const sizeGroups = (list, size) => {
+    const g = new Map();
+    for (const e of list) {
+      const v = size(e);
+      if (v == null) continue;
+      if (!g.has(v)) g.set(v, { size: v, mark: '', hands: [] });
+      if (e.cards?.length) g.get(v).hands.push(e.cards);
+    }
+    return [...g.values()].sort((a, b) => Number(a.size) - Number(b.size));
+  };
   const rl = (e) => (only ? '' : ` ${rateLabel(e.rate || {})}`);
   const out = [];
   const rfiSize = (e) => (e.limp ? 'L' : r1(Number(e.amount) / Number(e.rate?.bb)));
@@ -891,8 +902,12 @@ export function splitDetail(p, rate = null) {
     out.push({ mark: 'R', label: `RFI${rl(x.e)}`, groups });
   });
   for (const [side, ch] of [['IP', 'I'], ['OOP', 'O'], ['bvb', 'B']]) {
-    split(atRate(p.threebet).filter((e) => !(Number(e.cc) > 0) && tbSide(e) === side), (e) => rk(e.rate), (e) => r1(Number(e.amount) / Number(e.openAmount)))
-      .forEach((x) => out.push({ mark: ch, label: `3bet ${side}${rl(x.e)}`, groups: x.groups }));
+    const tbs = atRate(p.threebet).filter((e) => !(Number(e.cc) > 0) && tbSide(e) === side);
+    const ratio = (e) => r1(Number(e.amount) / Number(e.openAmount));
+    // byAmt：額ごとにまとめる（v1.68.0〜。分かれているかどうかは今まで通り倍率で決める＝マーカーと合わせる）
+    const amt = (e) => (Number(e.amount) > 0 ? String(Number(e.amount)) : null);
+    split(tbs, (e) => rk(e.rate), ratio)
+      .forEach((x) => out.push({ mark: ch, label: `3bet ${side}${rl(x.e)}`, groups: byAmt ? sizeGroups(tbs.filter((e) => rk(e.rate) === rk(x.e.rate) && ratio(e) != null), amt) : x.groups }));
   }
   return out;
 }

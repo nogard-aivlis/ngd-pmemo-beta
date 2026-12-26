@@ -81,7 +81,8 @@ export const PF_LABEL = { o: 'オリジナル', c: 'コーラー' };
                handsMax:4〜16（2刻み）| 0（一覧のハンドの行に出す数。新しいものから。0＝全部。v62〜）,
                fadeMonths:0〜6（一覧で、これより前の記録の額・ハンドを薄くする（月）。0＝今日の営業日より前。v62〜）,
                tkColor:{ felt, seat, dealer }（計測卓の色。値は TK_COLORS の id。v1.64.3〜）,
-               flick:true|false（左右のフリックで計測卓と一覧を切り替える。初めはオフ。v1.67.0〜） }
+               flick:true|false（左右のフリックで計測卓と一覧を切り替える。初めはオフ。v1.67.0〜）,
+               dtTab:'rfi'|'iso'|'cc'|'cc3'|'tb'|'hh'（詳細で選んでいる記録のタブ。プレイヤー共通。v1.68.0〜） }
    lastBackupAt：最後に「共有して保存」した時刻（ダウンロードは数えない）
  }
  カードは "As" "Td" "8h" "3c" の形式（ランク + スート s/h/d/c）
@@ -188,7 +189,7 @@ export function defaultState() {
     me: { name: '自分', stats: {}, appNames: [] },
     table: null,
     privDays: [],
-    settings: { dayStartHour: 5, tagFilter: [], lastBackupAt: null, backupNotify: false, rangeView: 'flat', markSize: 12, listScale: 100, handsMax: 8, fadeMonths: 1, tkColor: { ...TK_COLOR_DEF }, flick: false },
+    settings: { dayStartHour: 5, tagFilter: [], lastBackupAt: null, backupNotify: false, rangeView: 'flat', markSize: 12, listScale: 100, handsMax: 8, fadeMonths: 1, tkColor: { ...TK_COLOR_DEF }, flick: false, dtTab: 'rfi' },
   };
 }
 
@@ -334,6 +335,8 @@ export function cleanAppNames(list) {
   return out;
 }
 
+// 詳細の記録のタブ（v1.68.0〜。ユーザー指定：案D。外見はなくし、メモは下にいつも出す）
+export const DT_TABS = ['rfi', 'iso', 'cc', 'cc3', 'tb', 'hh'];
 /** 計測卓の分割マーカー（R・I・O・B）の丸の大きさ（px）。システム画面で選ぶ（v55〜） */
 export const MARK_SIZES = [10, 11, 12, 13, 14];
 export const markSize = () => (MARK_SIZES.includes(state.settings?.markSize) ? state.settings.markSize : 12);
@@ -385,6 +388,8 @@ export function migrate(raw) {
   s.settings.fadeMonths = FADE_MONTHS.includes(Number(s.settings.fadeMonths)) ? Number(s.settings.fadeMonths) : 1;
   // v1.67.0：左右のフリックで計測卓と一覧を切り替える。true のときだけオン（初めはオフ）
   s.settings.flick = s.settings.flick === true;
+  // v1.68.0：詳細で選んでいる記録のタブ。ない・知らない値は RFI
+  s.settings.dtTab = DT_TABS.includes(s.settings.dtTab) ? s.settings.dtTab : 'rfi';
   // v1.64.3：計測卓の色。ない・知らない値は初期の色
   { const c = s.settings.tkColor && typeof s.settings.tkColor === 'object' ? s.settings.tkColor : {};
     s.settings.tkColor = Object.fromEntries(Object.keys(TK_COLORS).map((k) => [k, okTkColor(k, c[k]) ? c[k] : TK_COLOR_DEF[k]])); }

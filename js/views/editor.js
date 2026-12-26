@@ -14,6 +14,9 @@ import { appNamesHTML, addAppName, removeAppName } from './appNames.js';
  * presetName: 新規時にあらかじめ入れておく名前（スクショで読んだ名前なしの人を登録するとき）
  * onSaved(id): 保存後に呼ばれる
  */
+/** 外見の更新日：今年なら 12/18、それより前は 2025/12/18（v47〜。v1.68.0〜 詳細から外見の欄をなくしたので編集画面に出す。ユーザー指定） */
+const ymdShort = (t) => { const d = new Date(t); const m = `${d.getMonth() + 1}/${d.getDate()}`; return d.getFullYear() === new Date().getFullYear() ? m : `${d.getFullYear()}/${m}`; };
+
 export function openEditor({ playerId = null, presetAffId = null, presetName = '', onSaved } = {}) {
   const src = playerId ? findPlayer(playerId) : null;
   const draft = {
@@ -91,7 +94,7 @@ export function openEditor({ playerId = null, presetAffId = null, presetName = '
             </div>
 
             <label class="field">
-              <span class="field-label">外見</span>
+              <span class="field-label">外見${src?.appearance?.trim() && src.appearanceAt ? `<small class="ed-app-at">${ymdShort(src.appearanceAt)} 更新</small>` : ''}</span>
               <textarea id="f-app" rows="2" placeholder="服装・髪型・アイコンなど"></textarea>
             </label>
             <div class="lk-wrap" id="lk-app"></div>

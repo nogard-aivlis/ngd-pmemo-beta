@@ -125,7 +125,7 @@ export function tapScreensHTML() {
     <h3 class="gd-sub ix-sub">一覧の確認画面</h3>
     <div class="ix-screen ix-screen-list" data-ix-screen="list">${tame(listScreen(p))}</div>
     <h3 class="gd-sub ix-sub">詳細の確認画面</h3>
-    <div class="ix-screen ix-screen-detail" data-ix-screen="detail">${tame(detailHTML(forDetail(p)))}</div>`);
+    <div class="ix-screen ix-screen-detail" data-ix-screen="detail">${tame(detailHTML(forDetail(p), { all: true }))}</div>`);
 }
 
 // ---------- 押した所の説明（関連する項目は1つの説明にまとめる。ユーザー指定） ----------
@@ -215,17 +215,16 @@ const TIP_DEFS = () => ({
   ] },
   'd-top': { no: 'D1', t: '上の帯のボタン', rows: [
     [hhIco, 'HH', 'HH の自動入力を開く'],
-    [ico(icon.pen), '編集', 'プレイヤーの編集（名前・所属・タグ・特徴・外見・メモなど）'],
+    [ico(icon.pen), '編集', 'プレイヤーの編集（名前・所属・タグ・特徴・外見・メモなど）。外見は候補（性別・年代・体格・髪型・顔の形・鼻の形・目の形・その他）をタップで「、」で区切って書き足せる（もう一度押すと消す。体格・その他は複数、ほかは1つだけ）。外見の横の日付は、外見を最後に書き換えた日'],
     [ico(icon.trash), '削除', 'プレイヤーの削除'],
   ] },
   'd-prof': { no: 'D2', t: '所属・タグ・特徴', rows: [
     [chipAff('Club Ace') + ' ' + chipTag('タイト'), '所属・タグ', '《所属》計測卓で店舗を選ぶと、座った人に店舗の所属が自動で付く（REGには自動付与なし）<br>《タグ》プレイヤーの分類。プレイヤー編集でつけられる'],
     ['<ul class="traits"><li>3bet に弱い</li></ul>', '特徴', '編集画面で3つまで書ける'],
   ] },
-  'd-app': { no: 'D3', t: '外見', rows: [
-    ['<small class="dt-app-at">12/19 更新</small>', '更新日', '外見を最後に書き換えた日'],
-    [`<span class="link dt-add">${icon.plus}<span>追加</span></span>`, '＋ 追加', '外見に書き足す。候補（性別・年代・体格・髪型・顔の形・鼻の形・目の形・その他）をタップで「、」で区切って書き足せる。もう一度押すと消す'],
-    [null, '1つだけ ／ 複数', '性別・年代・髪型・顔・鼻・目は1つだけ（選び直すと入れ替わる）。体格・その他は複数選べる'],
+  // D3 は v1.68.0 で「外見」から「記録のタブ」に（外見の欄は詳細からなくした。ユーザー指定）
+  'd-tabs': { no: 'D3', t: '記録のタブ', rows: [
+    ['<span class="dt-tabs ix-dt-tabs"><span class="dt-tab on"><b>RFI</b><small>14</small></span><span class="dt-tab"><b>cc</b><small>6</small></span></span>', 'RFI・iso・cc・3cc・3bet・HH', 'タップでその記録を表示。下の数字は記録の数。選んだタブは、ほかのプレイヤーの詳細を開いても同じ'],
   ] },
   'd-vpip': { no: 'D4', t: 'VPIP / PFR / 3bet / Ft3', rows: [
     [null, '全体', '計測卓で数えた数字の合計（%）とハンド数'],
@@ -310,7 +309,7 @@ const LIST_MAP = [
 const DETAIL_MAP = [
   ['.dt-bar .hh-btn', 'd-top:1'], ['.dt-bar [data-ix-act="edit"]', 'd-top:2'], ['.dt-bar [data-ix-act="del"]', 'd-top:3'],
   ['.dt-top .chips', 'd-prof:1'], ['.dt-top .traits', 'd-prof:2'],
-  ['.dt-app-at', 'd-app:1'], ['.dt-sec[data-sec="app"] .dt-add, .dt-sec[data-sec="app"] .dt-sec-body', 'd-app:2,3'],
+  ['.dt-tab', 'd-tabs:1'],
   ['.dt-sec[data-sec="vpip"] .st-all', 'd-vpip:1'], ['.dt-sec[data-sec="vpip"] tbody tr', 'd-vpip:2'], ['.dt-sec[data-sec="vpip"]', 'd-vpip:1,2'],
   ['.dt-sec[data-sec="memo"]', 'd-memo:1'],
   ['.dt-sec[data-sec="hh"] .hh-btn', 'd-hh:2'], ['.dt-sec[data-sec="hh"] .dt-row-hh', 'd-hh:1,3'],

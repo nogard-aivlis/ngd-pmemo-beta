@@ -5,7 +5,7 @@ import { esc, fmtRatio, rateLabel, compareRate, rakeLines, dayLabel } from '../f
 import { cardHTML, comboHandHTML } from '../cards.js';
 import { icon, dealerSVG } from '../icons.js';
 import { openSheet, toast, confirmDialog, pushLayer, dropLayer } from '../ui.js';
-import { splitMarks, splitDetail, ensureTable, layout, actOf, cycleAct, nextHand, undoHand, seatName, UNDO_MAX, sit, sitAnon, leave, setAway, setButton, anonToPlayer, resize, resetTable, statRates, myLabel, isTmp, tmpCount, applyScan, raiseFlow, tableRate, setTableRate, currentHand, handSummary, myName, tableShop, setTableShop, setTableSet, isPrivTable, tableCopyText, tableStatRows, whoOf, findHand, handTargets, cardsConflict, targetLabels, setHandCards } from '../track.js';
+import { splitMarks, splitDetail, ensureTable, layout, actOf, cycleAct, nextHand, undoHand, seatName, UNDO_MAX, sit, sitAnon, leave, setAway, setButton, anonToPlayer, resize, resetTable, statRates, myLabel, isTmp, tmpCount, applyScan, raiseFlow, tableRate, setTableRate, currentHand, handSummary, myName, tableShop, setTableShop, setTableSet, isPrivTable, tableCopyText, tableStatRows, whoOf, findHand, handTargets, cardsConflict, targetLabels, setHandCards, sameWho } from '../track.js';
 import { openCardPicker } from './cardPicker.js';
 import { infoButtonHTML } from './info.js';
 import { backupDue } from '../backupAlert.js';
@@ -122,11 +122,13 @@ export function closeTable() { closeCurrent?.(); }
  * 席のメニューなどのシートの中身（v1.65.3〜 インフォメーションの見本でも使うので切り出した）
  * onTitle などは「あるかどうか」だけを見る
  */
+// 名前の右のカード欄の中身：? の入ったカード2枚（v1.68.0〜。押せるボタンだと分かるよう枠付き。ユーザー指定）
+export const CARDS_Q = '<span class="pc pc-empty pc-q">?</span><span class="pc pc-empty pc-q">?</span>';
 export function pickSheetHTML({ title, sub = '', head = '', hint = '', rows, onTitle = null, onEdit = null, onRange = null, onCards = null, onImage = null }) {
   // onTitle：名前を押すと詳細へ（v56〜。メニューは閉じない）
   const name = (onTitle ? `<button class="tk-m-name" data-act="title" aria-label="${esc(title)} の詳細を見る">${esc(title)}${icon.chevron}</button>` : esc(title))
     // 名前の右：ハンドを記録の欄（v56〜。ユーザー指定）
-    + (onCards ? `<button class="tk-m-cards" data-act="t-cards" aria-label="ハンドを記録">${cardHTML(null)}${cardHTML(null)}</button>` : '');
+    + (onCards ? `<button class="tk-m-cards" data-act="t-cards" aria-label="ハンドを記録">${CARDS_Q}</button>` : '');
   // 右上：画像で保存（v57〜）・レンジ表・編集（v56〜。プレイヤーだけ）
   // 小さな統合レンジ表が出ているときは、それを押せばレンジ表へ行けるので格子のアイコンは出さない（v1.65.0〜。ユーザー指定）
   const range = onRange && !head.includes('data-act="t-rg-all"');
@@ -147,7 +149,7 @@ export function pickSheetHTML({ title, sub = '', head = '', hint = '', rows, onT
     <button class="btn btn-block" data-act="close">やめる</button>`;
 }
 
-function pickSheet({ title, sub = '', head = '', hint = '', rows, onPick, onTitle = null, onEdit = null, onRange = null, onRangeAll = null, onCards = null, onImage = null }) {
+function pickSheet({ title, sub = '', head = '', hint = '', rows, onPick, onTitle = null, onEdit = null, onRange = null, onRangeAll = null, onCards = null, onImage = null, onTbView = null }) {
   openSheet({
     cls: 'tk-side',
     render(el, close) {
@@ -159,6 +161,9 @@ function pickSheet({ title, sub = '', head = '', hint = '', rows, onPick, onTitl
         if (e.target.closest('[data-act="t-rg-all"]')) { onRangeAll?.(); return; } // 小さな統合レンジ表（メニューは開いたまま）
         if (e.target.closest('[data-act="t-image"]')) { onImage?.(); return; } // メニューは開いたまま
         if (e.target.closest('[data-act="t-cards"]')) { close(); onCards?.(); return; }
+        // 分割の例の 3bet の「倍率｜額」（v1.68.0〜。メニューは開いたまま、分割の例だけ描き直す）
+        const tv = e.target.closest('[data-act="tbview"]');
+        if (tv) { const h = onTbView?.(tv.dataset.v); const sp = el.querySelector('.tk-sp'); if (h != null && sp) sp.outerHTML = h; return; }
         if (e.target.closest('[data-act="t-edit"]')) { close(); onEdit?.(); return; } // 編集で中身が変わるのでメニューは閉じる
         const b = e.target.closest('[data-v]');
         if (!b) return;
@@ -309,9 +314,14 @@ const profileInfo = (p) => {
 /** 分割の例（v57〜。ユーザー指定・A 案）：R は RFI 全部（ポジションで分けない）、3bet は IP・OOP・bvb ごとに、サイズとハンド（簡易表示と同じ短い形）。今の卓のレートの記録だけ */
 export const splitHead = (t, s) => {
   if (s?.kind !== 'player') return '';
-  const d = splitDetail(findPlayer(s.id), tableRate(t));
+  const p = findPlayer(s.id);
+  const byAmt = p?.tbView === 'amount';
+  const d = splitDetail(p, tableRate(t), { byAmt });
   if (!d.length) return '';
-  return `<div class="tk-sp">${d.map((x) => `<div class="tk-sp-item"><div class="tk-sp-h"><i class="tk-mk-${x.mark}">${x.mark}</i>${esc(x.label)}</div>${x.groups.map((g) => `<div class="tk-sp-g"><em>${esc(g.mark)}</em><b>${esc(g.size)}</b><span class="tk-sp-hands">${g.hands.map((h) => comboHandHTML(h)).join('') || '<small>ハンドなし</small>'}</span></div>`).join('')}</div>`).join('')}</div>`;
+  // 3bet（I・O・B）の最初の枠の見出しに「倍率｜額」（v1.68.0〜。ユーザー指定。一覧・詳細と同じ p.tbView）
+  const k3 = d.findIndex((x) => x.mark !== 'R');
+  const seg = `<span class="dt-seg tk-sp-seg" role="group" aria-label="3betのまとめ方">${[['ratio', '倍率'], ['amount', '額']].map(([v, l]) => `<button class="${(byAmt ? 'amount' : 'ratio') === v ? 'on' : ''}" data-act="tbview" data-v="${v}">${l}</button>`).join('')}</span>`;
+  return `<div class="tk-sp">${d.map((x, k) => `<div class="tk-sp-item"><div class="tk-sp-h"><i class="tk-mk-${x.mark}">${x.mark}</i>${esc(x.label)}${k === k3 ? seg : ''}</div>${x.groups.map((g) => `<div class="tk-sp-g"><em>${esc(g.mark)}</em><b>${esc(g.size)}</b><span class="tk-sp-hands">${g.hands.map((h) => comboHandHTML(h)).join('') || '<small>ハンドなし</small>'}</span></div>`).join('')}</div>`).join('')}</div>`;
 };
 /**
  * 席のメニューの情報を画像にする（v57〜。ユーザー指定）：名前・日時と店舗・レート・所属とタグ・特徴・分割の例・数字。
@@ -337,7 +347,7 @@ async function shareSeatImage(t, s) {
         ...state.tags.filter((tg) => p.tagIds.includes(tg.id)).map((tg) => ({ text: tg.name, aff: false })),
       ],
       traits: (p.traits || []).filter((x) => x.trim()),
-      splits: splitDetail(p, r),
+      splits: splitDetail(p, r, { byAmt: p.tbView === 'amount' }),
       stats: [
         { v: f(st.vpip), frac: frac(st.v, st.h), label: 'VPIP' }, { v: f(st.pfr), frac: frac(st.p, st.h), label: 'PFR' },
         { v: f(st.tb), frac: frac(st.t, st.to), label: '3bet' }, { v: f(st.ft3), frac: frac(st.ff, st.fo), label: 'Ft3' },
@@ -389,7 +399,7 @@ function openHHList(t) {
  * free：一番下に「任意入力」（押すと onPick(null)）。enabled(u, sm)：押せるか（なければフロップまで行ったハンド）。
  * note(u, sm)：2行目を差し替える文字（なければコーラー）
  */
-function handListSheet(t, { title, free = false, enabled = null, note = null, hint = '', onPick }) {
+function handListSheet(t, { title, free = false, enabled = null, note = null, pos = null, hint = '', onPick }) {
   const items = [];
   const now = currentHand(t);
   if (now) items.push({ no: '今', u: now });
@@ -403,7 +413,9 @@ function handListSheet(t, { title, free = false, enabled = null, note = null, hi
   const rowHTML = (it, i) => {
     const sm = handSummary(it.u);
     const sit = sm.situation ? sm.situation + (sm.callers?.length >= 2 ? 'm' : '') + (it.u.straddle ? 's' : '') : '—';
-    const l1 = sm.orig ? `<b>${esc(sit)}</b><span>オリジナル ${esc(origName(sm.orig))}</span>` : `<b>${esc(sit)}</b>`;
+    // pos(u)：そのハンドでのその人のポジション（ハンドの記録のとき。v1.68.0〜。ユーザー指定）
+    const ps = pos ? pos(it.u) : '';
+    const l1 = (ps ? `<b class="hl-pos">${esc(ps)}</b>` : '') + (sm.orig ? `<b>${esc(sit)}</b><span>オリジナル ${esc(origName(sm.orig))}</span>` : `<b>${esc(sit)}</b>`);
     let l2 = 'フロップなし', short = '';
     if (sm.flop) {
       if (!sm.callers) l2 = 'c ?';
@@ -473,10 +485,13 @@ function playerTabs(t, cands, today = []) {
       return [...byDay].map(([day, pids]) => `<div class="tk-m-sep">${esc(dayLabel(day))}</div>${pids.map((id) => rowHTML(findPlayer(id))).join('')}`).join('');
     }
     // 今日この卓に座った人（今は座っていない人）はどのタブでも一番上に（空席のメニュー。v1.66.1〜。履歴のタブは日付ごとに出るので除く。AI 判断）
-    const tIds = new Set(today.map((p) => p.id));
-    const list = (tab === 'all' ? cands : cands.filter((p) => p.affiliationIds.includes(tab.slice(4)))).filter((p) => !tIds.has(p.id));
-    if (!today.length) return list.length ? list.map(rowHTML).join('') : none('該当するプレイヤーがいません');
-    return `<div class="tk-m-sep">今日この卓に座った人</div>${today.map(rowHTML).join('')}`
+    // 所属のタブでは、今日座った人もその所属の人だけ（v1.68.0〜。ユーザー指定。「全て」は全員）
+    const inTab = (p) => tab === 'all' || p.affiliationIds.includes(tab.slice(4));
+    const td = today.filter(inTab);
+    const tIds = new Set(td.map((p) => p.id));
+    const list = cands.filter(inTab).filter((p) => !tIds.has(p.id));
+    if (!td.length) return list.length ? list.map(rowHTML).join('') : none('該当するプレイヤーがいません');
+    return `<div class="tk-m-sep">今日この卓に座った人</div>${td.map(rowHTML).join('')}`
       + (list.length ? `<div class="tk-m-sep">${esc(tabs.find((x) => x.id === tab)?.label || '')}</div>${list.map(rowHTML).join('')}` : '');
   };
   const tabsHTML = (cls = '') => `<nav class="tabs tk-pp-tabs ${cls}">${tabs.map((x) => `<button class="tab ${x.id === tab ? 'active' : ''}" data-tab="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</nav>`;
@@ -826,6 +841,7 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null, 
           title: `${name} のハンドを記録`,
           hint: 'その人の記録があるハンドだけ選べます',
           enabled: (u) => handTargets(t0, findHand(t0, u), who).length > 0,
+          pos: (u) => (u.rows || []).find((r) => sameWho(r.who, who))?.pos || '',
           note: (u) => { const tg = handTargets(t0, findHand(t0, u), who); return tg.length ? `記録：${targetLabels(tg)}${tg[0].cards.length ? `（${tg[0].cards.join(' ')}）` : ''}` : '記録なし'; },
           onPick: (u) => {
             const tg0 = handTargets(ensureTable(), findHand(ensureTable(), u), who);
@@ -926,6 +942,14 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null, 
           onImage: s.kind === 'player' && findPlayer(s.id) ? () => shareSeatImage(t, s) : null,
           // 名前の右のカード欄：ハンドを選んで、そのハンドで自動で作った記録にハンドを入れる（v56〜。プレイヤーと名前なし）
           onCards: s.kind === 'player' || s.kind === 'anon' ? () => recordHand(i) : null,
+          // 分割の例の 3bet の「倍率｜額」（v1.68.0〜。プレイヤーごとに保存。更新日時は変えない）
+          onTbView: s.kind === 'player' ? (v) => {
+            const p = findPlayer(s.id);
+            if (!p) return null;
+            p.tbView = v === 'amount' ? 'amount' : 'ratio';
+            save();
+            return splitHead(ensureTable(), s);
+          } : null,
         });
       };
 

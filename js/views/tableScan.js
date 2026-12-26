@@ -1,7 +1,7 @@
 // スクショ（waitinglist・PokerSatellite の卓）から名前を読んで計測卓に座らせる
 // 画像の入り口：卓のカメラボタン（手持ちの画像を選ぶ）と、Android の共有メニュー（sw.js の share-target）
 // 読んだ人は全員「仮」で座らせ（track.js の applyScan）、使う人が席ごとに確定する（openConfirm）
-import { state, findPlayer, affName } from '../store.js';
+import { state, findPlayer, affName, commit, DT_TABS } from '../store.js';
 import { esc } from '../format.js';
 import { openSheet, toast } from '../ui.js';
 import { ocrWorker } from '../ocr.js';
@@ -191,7 +191,17 @@ export function showDetail(id, openDetail) {
     cls: 'dt-peek',
     render(el, close) {
       el.innerHTML = detailHTML(p);
-      el.addEventListener('click', (e) => { if (e.target.closest('[data-act="back"]')) close(); });
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-act="back"]')) { close(); return; }
+        // 記録のタブ（v1.68.0〜。見るだけの詳細でも切り替えられる。スクロールの位置はそのまま）
+        const tb = e.target.closest('[data-act="dttab"]');
+        if (tb && DT_TABS.includes(tb.dataset.v)) {
+          state.settings.dtTab = tb.dataset.v; commit();
+          const y = el.querySelector('.dt-scroll')?.scrollTop || 0;
+          el.innerHTML = detailHTML(p);
+          const sc = el.querySelector('.dt-scroll'); if (sc) sc.scrollTop = y;
+        }
+      });
     },
   });
 }

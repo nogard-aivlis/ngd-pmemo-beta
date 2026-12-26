@@ -3,7 +3,7 @@
 import { state } from '../store.js';
 import { newTable, layout } from '../track.js';
 import { icon } from '../icons.js';
-import { stageHTML, placeStage, pickSheetHTML, profileHead, splitHead, statsHead } from './table.js';
+import { stageHTML, placeStage, pickSheetHTML, profileHead, splitHead, statsHead, CARDS_Q } from './table.js';
 import { addScreens, tame, withSample, samplePlayer, ico, hhIco, chipAff, chipTag, combo, by } from './infoTap.js';
 import { TK, tk } from './info.js';
 import { cardHTML } from '../cards.js';
@@ -204,7 +204,7 @@ const TIP_DEFS = () => ({
     [tk('<span class="tk-m-sub">1番・MP</span>'), '番号・ポジション', '席の番号とポジション'],
   ] },
   'm-cards': { no: 'M2', t: 'ハンドを記録', rows: [
-    [tk(`<span class="tk-m-cards">${cardHTML(null)}${cardHTML(null)}</span>`), 'カード欄', 'HH を作らずにハンドだけ記録する。ハンドのリスト（今・1つ前…）から選び、カードを選ぶと、そのハンドで自動で作った記録に入る（その人の記録があるハンドだけ選べる）'],
+    [tk(`<span class="tk-m-cards">${CARDS_Q}</span>`), 'カード欄', 'HH を作らずにハンドだけ記録する。ハンドのリスト（今・1つ前…）から選び、カードを選ぶと、そのハンドで自動で作った記録に入る（その人の記録があるハンドだけ選べる。リストの頭はそのハンドでのその人のポジション）'],
   ] },
   'm-tools': { no: 'M3', t: '右上のボタン', rows: [
     [ico(icon.image), '画像で保存', '名前・日時・店舗・レート・所属・タグ・特徴・分割の例・数字を画像にして共有・保存'],
@@ -221,6 +221,7 @@ const TIP_DEFS = () => ({
   'm-split': { no: 'M6', t: '分割の例', rows: [
     [TK.mk('R'), 'RFI', '分割マーカーが出る人だけ。今の卓のレートの RFI を、ポジションで分けずにサイズごとにハンドを並べる（L が先頭、s＝SB）'],
     [TK.mk('IOB'), '3bet', 'IP・OOP・bvb ごとに、倍率とハンド'],
+    [tk('<span class="dt-seg"><button class="on">倍率</button><button>額</button></span>'), '倍率 ／ 額', '3bet を倍率でまとめるか、額でまとめるか（一覧・詳細の 3bet と同じ設定）'],
     [null, 'ハンドなし', 'そのサイズにハンドが入っていない'],
   ] },
   'm-stats': { no: 'M7', t: '数字', rows: [
@@ -259,7 +260,7 @@ const MENU_MAP = [
   // 小さな統合レンジ表があるときは格子のボタンが出ないので、その説明も一緒に
   ['.tk-m-rg', 'm-rg:1+m-tools:2'],
   ['.tk-m-chips', 'm-prof:1'], ['.tk-m-traits', 'm-prof:2'],
-  ['.tk-sp', 'm-split'],
+  ['.tk-sp-seg', 'm-split:3'], ['.tk-sp', 'm-split'],
   ['.tk-st > div', by(['m-stats:2', 'm-stats:1,3'], (el) => (el.querySelector('small')?.textContent.trim() === 'ハンド' ? 'm-stats:2' : 'm-stats:1,3'))],
   ['.tk-m-row', by(['m-rows:1', 'm-rows:2', 'm-rows:3'], (el) => ({ button: 'm-rows:1', away: 'm-rows:2', back: 'm-rows:2' }[el.dataset.v] || 'm-rows:3'))],
 ];

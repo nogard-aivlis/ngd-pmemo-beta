@@ -343,7 +343,7 @@ textarea { resize: none; line-height: 1.55; min-height: 44px; overflow: hidden; 
 .dt-add svg { width: 14px; height: 14px; }
 /* 各セクションは個別にスクロール */
 /* 各セクションは個別にスクロールし、端まで行ったら（または短くてスクロールしないときは）画面全体のスクロールに引き継ぐ */
-.dt-sec-body { max-height: 32dvh; }
+/* .dt-sec-body の高さの上限（32dvh・枠の中のスクロール）は v1.68.0 でなくした（末尾。記録はタブで1つずつ） */
 .dt-none { color: #5d6674; font-size: 11.5px; padding: 10px 12px; }
 .dt-text { white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.6; padding: 8px 12px 10px; }
 .dt-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 10px 7px 12px; border-bottom: 1px solid var(--line); font-size: 12px; }
@@ -1561,3 +1561,26 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 @media (min-width: 600px) {
   .layout:not(.tk-left) .pane-detail .dt-bar { padding-right: 64px; }
 }
+
+/* v1.68.0：席のメニューの名前の右のカード欄＝? の入ったカード2枚を枠で囲んだボタン（押せると分かるように。ユーザー指定） */
+.tk-m-cards { padding: 4px 6px; border-radius: 10px; background: var(--surface2); border: 1px solid #5a6678; gap: 4px; }
+.tk-m-cards .pc-q { border-color: #8b95a4; color: #c5ccd6; font-size: 14px; font-weight: 800; }
+/* v1.68.0：分割の例の 3bet の「倍率｜額」 */
+.tk-sp-h .tk-sp-seg { margin-right: 0; }
+.tk-sp-h .tk-sp-seg button { padding: 2px 8px; }
+/* v1.68.0：ハンドを記録するときのリストに、そのハンドでのその人のポジション */
+.hl-l1 .hl-pos { flex: none; padding: 0 6px; border-radius: 5px; background: #2f4a6b; color: #fff; font-size: .85rem; }
+/* v1.68.0：詳細の記録はタブで1つずつ（ユーザー指定：案D）。タブは見出しの下に件数の2行、欄は全部の高さ（枠の中のスクロールなし） */
+.dt-sec-body { max-height: none; }
+.dt-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin: 0 0 8px; }
+.dt-tab { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px 5px; border-radius: 10px; background: var(--surface2); border: 1px solid #5a6678; color: var(--text); font: inherit; }
+.dt-tab b { font-size: 14px; font-weight: 800; line-height: 1.2; }
+.dt-tab small { font-size: 12px; color: #aab4c3; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.dt-tab.is-zero small { color: #6b7584; }
+.dt-tab.on { background: var(--accent); border-color: var(--accent); color: #062421; }
+.dt-tab.on small { color: #0d3b36; }
+.dt-tab:active { transform: scale(.97); }
+.dt-panel > .dt-sec { margin-bottom: 12px; }
+.ix-dt-tabs { display: inline-grid; width: 140px; margin: 0; }
+/* v1.68.0：編集画面の「外見」の横に更新日（詳細の外見の欄をなくしたため。ユーザー指定） */
+.field-label .ed-app-at { margin-left: 8px; font-size: 11px; font-weight: 400; color: #aab4c3; letter-spacing: 0; }

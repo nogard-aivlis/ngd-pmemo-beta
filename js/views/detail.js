@@ -1,5 +1,5 @@
 // プレイヤー詳細表示
-import { state, affName, SITUATIONS, POSITIONS, tbSide } from '../store.js';
+import { state, affName, SITUATIONS, POSITIONS, tbSide, DT_TABS } from '../store.js';
 import { esc, fmtRatio, rfiRatio, tbRatio, rateLabel, rfiFaced, rfiVsLabel, splitByRate } from '../format.js';
 import { handHTML } from '../cards.js';
 import { hhLineHTML } from '../hh.js';
@@ -7,8 +7,6 @@ import { icon } from '../icons.js';
 import { infoButtonHTML } from './info.js';
 import { hasStats, statsTableHTML } from '../track.js';
 
-/** 外見の更新日：今年なら 12/18、それより前は 2025/12/18（v47〜） */
-const ymdShort = (t) => { const d = new Date(t); const m = `${d.getMonth() + 1}/${d.getDate()}`; return d.getFullYear() === new Date().getFullYear() ? m : `${d.getFullYear()}/${m}`; };
 const md = (t) => { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const newer = (a, b) => (b.at || 0) - (a.at || 0);
 // ポジション順（EP→…→BB、未選択は最後）
@@ -33,7 +31,7 @@ function section({ key, title, body, addKind = null, three = false, textField = 
         ${extra}
         ${addKind ? `<button class="link dt-add" data-act="add-sec" data-kind="${addKind}"${three ? ' data-three="1"' : ''} aria-label="追加">${icon.plus}<span>追加</span></button>` : ''}
       </header>
-      <div class="dt-sec-body scroll" data-scroll-key="sec-${key}">${body}</div>
+      <div class="dt-sec-body">${body}</div>
     </section>`;
 }
 
@@ -155,9 +153,27 @@ function hhRows(p) {
 
 const textBody = (t, empty) => (t && t.trim() ? `<div class="dt-text">${esc(t)}</div>` : none(empty));
 
-export function detailHTML(p) {
+/**
+ * 詳細の画面（v1.68.0〜 記録はタブで1つずつ。ユーザー指定：案D）
+ * 上に VPIP の欄、その下に記録のタブ（RFI・iso・cc・3cc・3bet・HH。見出しの下に件数）、選んだタブの欄を全部の高さで（枠の中のスクロールなし）、
+ * 一番下にメモをいつも出す。外見の欄はなくした（編集画面で見られるため。ユーザー指定）。選んだタブは settings.dtTab（プレイヤー共通）
+ * all：タブの欄を全部並べる（インフォメーションの見本。どの説明も押して出せるように）
+ */
+export function detailHTML(p, { all = false } = {}) {
   const tags = state.tags.filter((t) => p.tagIds.includes(t.id));
   const traits = p.traits.filter((t) => t.trim());
+  const hasIso = p.rfi.some((e) => e.iso);
+  const secs = {
+    rfi: { label: 'RFI', n: p.rfi.filter((e) => !e.iso).length, html: () => section({ key: 'rfi', title: 'RFI', body: rfiRows(p), addKind: 'rfi', range: { scene: 'rfi' }, extra: vsToggle(p, 'rfi', p.rfi.some((e) => !e.iso)) }) },
+    iso: hasIso ? { label: 'iso', n: p.rfi.filter((e) => e.iso).length, html: () => section({ key: 'iso', title: 'iso', body: rfiRows(p, true), range: { scene: 'iso' }, extra: vsToggle(p, 'iso', true) }) } : null,
+    cc: { label: 'cc', n: p.coldcall.filter((e) => !e.three).length, html: () => section({ key: 'cc', title: 'cc', body: ccRows(p, false), addKind: 'coldcall', range: { scene: 'vsrfi', kind: 'cc' }, extra: vsToggle(p, 'cc', p.coldcall.some((e) => !e.three)) }) },
+    cc3: { label: '3cc', n: p.coldcall.filter((e) => e.three).length, html: () => section({ key: 'cc3', title: '3cc', body: ccRows(p, true), addKind: 'coldcall', three: true, range: { scene: 'vsrfi', kind: '3cc' }, extra: vsToggle(p, 'cc3', p.coldcall.some((e) => e.three)) }) },
+    tb: { label: '3bet', n: p.threebet.length, html: () => section({ key: 'tb', title: '3bet', body: tbRows(p), addKind: 'threebet', range: { scene: 'vsrfi', kind: '3bet' }, extra: vsToggle(p, 'tb', p.threebet.length > 0) + tbViewSeg(p) }) },
+    hh: { label: 'HH', n: p.hh.length, html: () => section({ key: 'hh', title: 'HH', body: hhRows(p), hhButtons: true }) },
+  };
+  const keys = DT_TABS.filter((k) => secs[k]);
+  const cur = keys.includes(state.settings?.dtTab) ? state.settings.dtTab : 'rfi'; // iso がない人で iso を選んでいたら RFI
+  const tabs = `<nav class="dt-tabs" role="tablist" aria-label="記録">${keys.map((k) => `<button class="dt-tab ${k === cur ? 'on' : ''} ${secs[k].n ? '' : 'is-zero'}" role="tab" aria-selected="${k === cur}" data-act="dttab" data-v="${k}"><b>${secs[k].label}</b><small>${secs[k].n}</small></button>`).join('')}</nav>`;
   return `
     <div class="dt" data-id="${p.id}">
       <header class="topbar dt-bar">
@@ -176,14 +192,9 @@ export function detailHTML(p) {
           </div>
           ${traits.length ? `<ul class="traits">${traits.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
         </div>
-        ${section({ key: 'app', title: `外見${p.appearance?.trim() && p.appearanceAt ? `<small class="dt-app-at">${ymdShort(p.appearanceAt)} 更新</small>` : ''}`, body: textBody(p.appearance, '未入力'), textField: 'appearance' })}
         ${hasStats(p.stats) ? section({ key: 'vpip', title: 'VPIP / PFR / 3bet / Ft3', body: statsTableHTML(p.stats) }) : ''}
-        ${section({ key: 'rfi', title: 'RFI', body: rfiRows(p), addKind: 'rfi', range: { scene: 'rfi' }, extra: vsToggle(p, 'rfi', p.rfi.some((e) => !e.iso)) })}
-        ${p.rfi.some((e) => e.iso) ? section({ key: 'iso', title: 'iso', body: rfiRows(p, true), range: { scene: 'iso' }, extra: vsToggle(p, 'iso', true) }) : ''}
-        ${section({ key: 'cc', title: 'cc', body: ccRows(p, false), addKind: 'coldcall', range: { scene: 'vsrfi', kind: 'cc' }, extra: vsToggle(p, 'cc', p.coldcall.some((e) => !e.three)) })}
-        ${section({ key: 'cc3', title: '3cc', body: ccRows(p, true), addKind: 'coldcall', three: true, range: { scene: 'vsrfi', kind: '3cc' }, extra: vsToggle(p, 'cc3', p.coldcall.some((e) => e.three)) })}
-        ${section({ key: 'tb', title: '3bet', body: tbRows(p), addKind: 'threebet', range: { scene: 'vsrfi', kind: '3bet' }, extra: vsToggle(p, 'tb', p.threebet.length > 0) + tbViewSeg(p) })}
-        ${section({ key: 'hh', title: 'HH', body: hhRows(p), hhButtons: true })}
+        ${tabs}
+        <div class="dt-panel" role="tabpanel">${all ? keys.map((k) => secs[k].html()).join('') : secs[cur].html()}</div>
         ${section({ key: 'memo', title: 'メモ', body: textBody(p.memo, '未入力'), textField: 'memo' })}
         <div class="dt-hint">RFI・cc・3cc・3bet・HH はタップで編集、長押しで削除</div>
         <div class="list-pad"></div>

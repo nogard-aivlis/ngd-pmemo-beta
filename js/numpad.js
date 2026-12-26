@@ -3,7 +3,7 @@ const BS_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" str
 
 export function numpadHTML() {
   const key = (v, label = v, cls = '') => `<button type="button" class="np-key ${cls}" data-np="${v}" aria-label="${v === 'BS' ? '1文字消す' : v}">${label}</button>`;
-  return `<div class="numpad">${['7', '8', '9', '4', '5', '6', '1', '2', '3'].map((v) => key(v)).join('')}<span></span>${key('0')}${key('BS', BS_ICON, 'np-bs')}</div>`;
+  return `<div class="numpad">${['7', '8', '9', '4', '5', '6', '1', '2', '3'].map((v) => key(v)).join('')}${key('00')}${key('0')}${key('BS', BS_ICON, 'np-bs')}</div>`;
 }
 
 /** 入力欄にボタンの数字を入れる（カーソル位置。フォーカスがなければ末尾）。input イベントを出す */
