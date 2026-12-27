@@ -43,8 +43,7 @@ function rangeScreen(pos) {
   const keep = state.settings.rangeView, keepMin = state.settings.autoMin;
   state.settings.rangeView = 'flat';
   state.settings.autoMin = 20; // 自動塗りの回数も、描くあいだだけ初めの 20回（見本の印・帯がいつも同じに出るように）
-  // 推定はインフォメーションに出さない（ユーザー指定）：画面の説明文から「推」の文を外す
-  try { return tame(openRange({ player: rangePlayer(), scene: 'rfi', pos, htmlOnly: true }) || '').replace('。今までの数字から推定したものは「推」', ''); } finally { state.settings.rangeView = keep; state.settings.autoMin = keepMin; }
+  try { return tame(openRange({ player: rangePlayer(), scene: 'rfi', pos, htmlOnly: true }) || ''); } finally { state.settings.rangeView = keep; state.settings.autoMin = keepMin; }
 }
 
 export function rangeTapHTML() {
@@ -136,7 +135,7 @@ const TIP_DEFS = () => {
       ['<span class="rg-tl-reset">全部 並 に戻す</span>', '全部 並 に戻す', '5本を「並」に戻す（混合はそのまま）'],
     ] },
     'r-dock': { no: 'R15', t: '下の欄', rows: [
-      [dtabs(['塗る', '傾向', '説明']), '下の欄', '表の下（広い画面は右）。タブで「塗る」（ペン・% スライダー・全部消す・ひとつ戻す）・「傾向」（RFI・vsRFI）・「説明」を切り替える。画面はスクロールしない。表を塗れるのは「塗る」のときだけ（ほかのタブでは、マスを押すと記録を見る）'],
+      [dtabs(['傾向', '塗る', '説明']), '下の欄', '表の下（広い画面は右）。タブで「傾向」（RFI・vsRFI）・「塗る」（ペン・% スライダー・全部消す・ひとつ戻す）・「説明」を切り替える。開いたときは「傾向」。画面はスクロールしない。表を塗れるのは「塗る」のときだけ（ほかのタブでは、マスを押すと記録を見る）'],
       [dtabs(['表示', '説明']), '統合', '「表示」（raise / call・平面／段差／斜め）と「説明」'],
     ] },
     'r-all': { no: 'R11', t: '統合のマス', rows: [
@@ -174,7 +173,10 @@ const RANGE_MAP = [...BASE,
   ['.rg-tl-reset', 'r-tilt:4'], ['.rg-tl-row.is-auto', 'r-tilt:2'], ['.rg-tl-row', 'r-tilt:1,3'], ['.rg-tilt', 'r-tilt:1,2,3'],
   ['.rg-dtabs', 'r-dock:1'], // 下の欄のタブ（v1.69.0〜）
   ['.rg-tools [data-ix-act="undo"]', 'r-tools:1'], ['.rg-tools [data-ix-act="clear"]', 'r-tools:2'],
-  ['.rg-hint', by(['r-cell:3', 'r-auto:1,2', 'r-tilt:1,2,3', 'r-pens:1'], (el) => (el.textContent.includes('暗い色') ? 'r-cell:3' : el.textContent.includes('自動で塗ります') ? 'r-auto:1,2' : el.textContent.startsWith('傾向：') ? 'r-tilt:1,2,3' : 'r-pens:1'))],
+  ['.rg-hint', by(['r-cell:5', 'r-cell:3', 'r-auto:1,2', 'r-tilt:1,2', 'r-pens:1+r-slider:1,3'], (el) => {
+    const t = el.textContent;
+    return t.startsWith('マスを長押し') ? 'r-cell:5' : t.includes('暗い色') ? 'r-cell:3' : t.includes('自動で塗ります') ? 'r-auto:1,2' : t.startsWith('傾向スライダー') ? 'r-tilt:1,2' : 'r-pens:1+r-slider:1,3';
+  })],
 ];
 const ALL_MAP = [...BASE,
   ['.rg-dtabs', 'r-dock:2'], ['.rg-pc', 'r-pcs:2'], ['.rg-view', 'r-all:3'], ['.rg-poslg', 'r-poslg:1'],

@@ -22,8 +22,8 @@ const ACT_CLASS = ['a-r', 'a-c', 'a-f']; // レイズ系・コール系・フォ
 const ACT_COLOR = ['var(--act-r)', 'var(--act-c)', 'var(--act-f)'];
 const ACT_DIM = ['var(--act-r-dim)', 'var(--act-c-dim)', 'var(--act-f-dim)']; // 前のポジションから来たアクション（暗くする）
 const HISTORY_MAX = 50;
-// 下の欄で選んでいるタブ（塗る・傾向・説明。v1.69.0〜）。アプリを開いている間は、場面・ポジション・プレイヤーが変わっても同じタブ（AI 判断）
-let dockTab = 'paint';
+// 下の欄で選んでいるタブ（傾向・塗る・説明。v1.69.0〜）。画面を開いたときは「傾向」（ユーザー指定。傾向がない場面は「塗る」）。開いている間は、場面・ポジションが変わっても同じタブ（AI 判断）
+let dockTab = 'tilt';
 // 統合の表示：平面・段差（早いポジションほど高い）・斜め（段差を斜めから見下ろす）。選んだ表示は設定に保存
 const VIEWS = [{ id: 'flat', label: '平面' }, { id: 'step', label: '段差' }, { id: 'tilt', label: '斜め' }];
 const VIEW_SCENES = new Set(['rfi', 'vsrfi']); // 切り替えがあるのはこの場面の統合だけ（ほかは常に平面）
@@ -43,6 +43,7 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
   // htmlOnly：画面を開かずに、最初に描く HTML だけを返す（インフォメーションの見本用。v1.65.3〜。player に見本のプレイヤーを渡す）
   const p = player || findPlayer(playerId);
   if (!p || !sceneOf(scene)) return;
+  if (!htmlOnly) dockTab = 'tilt'; // 開いたときの下の欄は「傾向」（ユーザー指定）
   let sc = sceneOf(scene);
   let ps = pos === ALL_POS || sc.pos.some((x) => x.id === pos) ? pos : sc.pos[0].id;
   let pen = 0; // 0..2 = アクション、3 = 消す
@@ -56,7 +57,6 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
   // 前のポジションから来るアクション（RFI・cc の2つ目以降のポジション。表示だけで保存しない）
   const loadInh = () => (isAll() ? inheritedCells(p, '', '') : inheritedCells(p, sc.id, ps));
   let inh = loadInh();
-  const hasInh = () => inh.bits.some((v) => v);
   const effAt = (i) => mergeCell(Number(cells[i]), inh.bits[i]); // 実際の値（自分の塗り＋前から来た分）
   const dimAt = (i) => effAt(i) & ~Number(cells[i]); // そのうち前から来た分
   const effCells = () => cells.map((_, i) => effAt(i));
@@ -197,7 +197,7 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
       ${sc.id === 'vsrfi' ? `<div class="rg-tl-sep"></div>${row('mix', '混合', t.mix, 0, 1, MIX_STEP, mixVal(t.mix))}` : ''}
     </div>`;
   };
-  const tiltHint = () => (autoSc() ? `<p class="hint rg-hint">傾向：塗る量（%）は変えずに、形だけ変えます（自動の表と%スライダー）。「その他」はどの分類にも入らないハンドで、ほかの5本と反対に自動で動きます。重なるハンド（KQs など）は、同じ向きなら一番強いものだけ効きます。${sc.id === 'vsrfi' ? '「混合」は、raise と call を両方入れるマスの量です（初めは半分）。' : ''}</p>` : '');
+  const tiltHint = () => (autoSc() ? `<p class="hint rg-hint">傾向スライダー：塗る量（%）は変えずに、形だけ変えます。「その他」はどの分類にも入らないハンドで、ほかの5本と反対に自動で動きます。傾向が重複するハンド（KQs など）は、一番強い傾向が反映されます。${sc.id === 'vsrfi' ? '「混合」は、raise と call を両方入れるマスの量です（初めは半分）。' : ''}</p>` : '');
 
   // 計測卓の数字：RFI・vsRFI の各ポジションのタブで、その席の数字だけ（全体・統合・vs3bet・iso は出さない。その席を数えていなければ出さない）
   const statsHTML = () => {
@@ -221,13 +221,15 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
   // 表の下（広い画面は右）に、塗る・傾向・説明（統合は 表示・説明）をタブで切り替える欄。画面全体はスクロールしない
   const dockTabs = () => (isAll()
     ? [['view', '表示'], ['help', '説明']]
-    : [['paint', '塗る'], ...(autoSc() ? [['tilt', '傾向']] : []), ['help', '説明']]);
+    : [...(autoSc() ? [['tilt', '傾向']] : []), ['paint', '塗る'], ['help', '説明']]);
   const curDock = () => { const ids = dockTabs().map((x) => x[0]); return ids.includes(dockTab) ? dockTab : ids[0]; };
   const helpHTML = () => (isAll()
     ? `<p class="hint rg-hint">統合は、${esc(sc.label)} の各ポジションの表を重ねたものです（見るだけ。直すときは各ポジションのタブで）。マスの色は、そのアクションが入っている一番早いポジションの色です。マスをタップすると、ポジションごとのアクションと記録が見られます。${hasView() ? '「表示」で、平面・段差（早いポジションほど高い）・斜めを切り替えられます（画像も今の表示で作ります）。' : ''}</p>`
-    : `<p class="hint rg-hint">ペンを選んで、マスをタップするか、なぞって塗ります。マスを長押しすると、そのハンドの記録が見られます。スライダーでは、選んだアクションを強い順の上位から5%ずつ塗れます（foldは弱い順の下位から）。同じアクションのマスをもう一度なぞると外れます。1つのマスに複数のアクションを入れると、左から ${ACTS.map(esc).join('・')} の順に塗り分けます。</p>
-      ${autoSc() ? '<p class="hint rg-hint">空の表は、計測卓で数えた回数が設定の回数（システム →「計測卓」）になると自動で塗ります（右上に「自」。今までの数字から推定したものは「推」）。自動の表に塗ると、自分で塗った表になります（自動では塗り直しません）。自分で塗った表が自動の形と大きくずれると「!」が出ます。</p>' : ''}
-      ${hasCascade(sc.id) && sc.pos[0].id !== ps ? `<p class="hint rg-hint">暗い色のマスは、前のポジションの raise・call です（${hasInh() ? '' : 'まだありません。'}表示だけで、この表には保存しません）。raise を塗るとそちらで上書き、call・fold を塗ると前のアクションと並べて表示します。</p>` : ''}
+    // v1.69.0〜 文はユーザー指定。自動・前のポジション・傾向の段落は、その場面・ポジションのときだけ（AI 判断）
+    : `<p class="hint rg-hint">マスを長押し：ハンドの記録確認</p>
+      <p class="hint rg-hint">塗るでアクションを選んで、マスを塗ります。同じアクションでもう一度なぞると外れます。1つのマスに複数のアクションを入れると、混合戦略になります。<br>スライダーでは、選んだアクションを強い順の上位から5%ずつ塗れます（foldは下位から）。</p>
+      ${autoSc() ? '<p class="hint rg-hint">空の表は、計測卓で数えた回数が閾値になると自動で塗ります（右上に「自」）。自分で表を塗ると自動では塗り直しません。自分で塗った表が自動の形と大きくずれると「!」が出ます。</p>' : ''}
+      ${hasCascade(sc.id) && sc.pos[0].id !== ps ? '<p class="hint rg-hint">前のポジションの raise・call は、暗い色のマスで表示されます。そのマスをパッシブなアクションで塗ると混合戦略になります。</p>' : ''}
       ${tiltHint()}`);
   const dockHTML = () => {
     const cur = curDock();
