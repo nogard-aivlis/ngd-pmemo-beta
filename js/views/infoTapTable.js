@@ -76,7 +76,6 @@ function tableScreen(t) {
     <div class="tk-stage">${stageHTML(t, { size: true }) /* 9人／10人は狭い画面と同じく時刻の下（v1.67.1〜） */}</div>
     <div class="tk-bottom">
       <div class="tk-checks">
-        <label><input type="checkbox" tabindex="-1">ストラドル</label>
         <label><input type="checkbox" tabindex="-1">ワンビッグ</label>
       </div>
       <div class="tk-btns">
@@ -92,7 +91,7 @@ function menuScreen(t) {
   return `<div class="sheet ix-sheet">${pickSheetHTML({
     title: 'ノガード', sub: `1番・${layout(t).labels[0] || ''}`,
     head: profileHead(s) + splitHead(t, s) + statsHead(state.players.find((p) => p.id === 'ix-sample').stats),
-    rows: [{ v: 'button', label: 'ここをボタンにする' }, { v: 'away', label: '一時離席' }, { v: 'leave', label: '離席（席を空ける）', cls: 'tk-m-danger' }],
+    rows: [{ v: 'button', label: 'ここをボタンにする' }, { v: 'post', label: 'ポストイン（BB を払って参加）' }, { v: 'str', label: 'ストラドル（UTG からここまで2人・BB の4倍）' }, { v: 'away', label: '一時離席' }, { v: 'leave', label: '離席（席を空ける）', cls: 'tk-m-danger' }],
     onTitle: true, onEdit: true, onRange: true, onCards: true, onImage: true,
   })}</div>`;
 }
@@ -148,7 +147,7 @@ const TIP_DEFS = () => ({
   't-seat': { no: 'T5', t: '席', rows: [
     [seat(1, 'ノガ', 'MP', 'R'), '席の表示', '席の番号・名前の先頭2文字・ポジション・アクション。自分の席が一番下（座っていないときは5番が下）'],
     [box('F'), 'F（fold）', '初めの状態。タップで raise → call → fold の順に変わる。前に raise がある席（オープンを受けた人）は call → raise → fold'],
-    [box('X'), 'X（check）', 'BB（ストラドルがあるときはストラドル）。タップで raise → call → fold → check'],
+    [box('X'), 'X（check）', 'BB（ストラドルがあるときは最後のストラドル）。タップで raise → call → fold → check'],
     [box('R') + box('C'), 'R ／ C', 'raise（赤） ／ call（緑）'],
     [null, '長押し', '席のメニュー（下の「席のメニューの確認画面」）'],
     [null, '?', '名前なしの人（その日だけの仮データ。長押しで新しく登録・登録済みのプレイヤーに付け替えできる）'],
@@ -171,7 +170,9 @@ const TIP_DEFS = () => ({
   ] },
   't-dcoin': { no: 'T10', t: 'ボタンとブラインド', rows: [
     [TK.d, 'D', 'ボタン。「次へ」で次の席へ。席を長押し →「ここをボタンにする」で動かせる'],
-    [TK.coins(1) + TK.coins(2) + TK.coins(4), 'コイン', 'SB 1枚・BB 2枚・ストラドル 4枚'],
+    [TK.coins(1) + TK.coins(2) + TK.coins(4), 'コイン', 'SB 1枚・BB 2枚・ストラドル 4枚（ストラドルの人みんな）'],
+    [tk('<i class="tk-post-tag">P</i> <i class="tk-post-tag">btb</i>'), 'P ／ btb', 'ポストイン（コイン2枚）・バイザボタンの席（席を長押しで付ける。そのハンドだけ）'],
+    [tk('<i class="tk-str-tag">×2</i> <i class="tk-str-tag">×4</i>'), '×2 ／ ×4', 'ストラドルの席（STR）と、払った額が BB の何倍か（席を長押しで付ける。そのハンドだけ）'],
   ] },
   't-pill': { no: 'T11', t: '額の札', rows: [
     [pill('額 ?'), '額 ?', 'raiseした人の詳細入力'],
@@ -192,8 +193,7 @@ const TIP_DEFS = () => ({
     [tk(`<span class="tk-board">${['Kh', '7d', '2c', null, null].map((c) => cardHTML(c)).join('')}</span>`), 'ボード', 'タップでカードを選ぶ。HHへの入力補助用'],
   ] },
   't-checks': { no: 'T15', t: 'チェックボックス', rows: [
-    [null, 'ストラドル', 'UTG（BB の次）がストラドル（STR）。外すまで続く'],
-    [null, 'ワンビッグ', 'SB なし。「次へ」で外れる'],
+    [null, 'ワンビッグ', 'SB なし。「次へ」で外れる（ストラドルは席を長押しで付ける）'],
   ] },
   't-next': { no: 'T16', t: '次へ・戻る', rows: [
     [TK.next, '次へ', '今のハンドを数えて、ボタンを次の席へ。入れた額から RFI・cc・3cc・3bet・リンプの記録を自動で作る（自分には作らない）'],
@@ -204,7 +204,7 @@ const TIP_DEFS = () => ({
     [tk('<span class="tk-m-sub">1番・MP</span>'), '番号・ポジション', '席の番号とポジション'],
   ] },
   'm-cards': { no: 'M2', t: 'ハンドを記録', rows: [
-    [tk(`<span class="tk-m-cards">${CARDS_Q}</span>`), 'カード欄', 'HH を作らずにハンドだけ記録する。ハンドのリスト（今・1つ前…）から選び、カードを選ぶと、そのハンドで自動で作った記録に入る（その人の記録があるハンドだけ選べる。リストの頭はそのハンドでのその人のポジション）'],
+    [tk(`<span class="tk-m-cards">${CARDS_Q}</span>`), 'カード欄', 'HH を作らずにハンドだけ記録する。ハンドのリスト（今・1つ前…）から選び、カードを選ぶと、そのハンドで自動で作った記録に入る（その人の記録に入るハンドだけ選べる。リストの頭はそのハンドでのその人のポジション、2行目は入る記録「RFI 2.5bb・3betにfold」「cc 3bb vCO」など）<br>額を入れていないハンドは「RFI 額？」と出て、カードのあとに額を聞いて記録を作る（額を入れずに閉じたら作らない）'],
   ] },
   'm-tools': { no: 'M3', t: '右上のボタン', rows: [
     [ico(icon.image), '画像で保存', '名前・日時・店舗・レート・所属・タグ・特徴・分割の例・数字を画像にして共有・保存'],
@@ -234,6 +234,9 @@ const TIP_DEFS = () => ({
     [null, '一時離席 ／ 再着席', '一時離席の間は数えない'],
     [null, '離席', '席を空ける'],
     [null, '名前なしの人', '「新しく登録する」「登録済みのプレイヤーに付け替える」で、数字と HH がそのプレイヤーに移る'],
+    [null, 'ポストイン', 'そのハンドだけ BB を払って参加（SB を払わなかった人のポストインも同じ）。前に raise がなければチェックできる（ストラドルがあるときはできない）。ブラインド・ストラドル以外の席に出る。「次へ」で外れる'],
+    [null, 'バイザボタン', 'SB の席の人が BB の額を払う。その人が BB、本来の BB の人は EP になる。SB の席に出る。「次へ」で外れる<br>《ポストイン・バイザボタンのハンド》VPIP などの数字だけ数える（RFI などの記録は作らず、額も聞かない。HH 入力のリストでは選べない）'],
+    [null, 'ストラドル', 'そのハンドだけ。UTG〜CO の席に付けると、UTG からその席までの全員がストラドル（UTG＝BB の2倍、以降2倍ずつ）で、その次の席から動く。ボタンの席に付けるとボタンストラドル（BB の2倍。ほかのストラドルは外れ、SB から動いてボタンが最後）。「次へ」で外れる<br>《UTG だけのストラドル》今まで通り RFI などの記録と HH（s）を作る<br>《2人以上・ボタンのストラドル》VPIP などの数字だけ数える（記録を作らず、額も聞かない。HH 入力のリストでは選べない）'],
   ] },
 });
 
@@ -250,7 +253,7 @@ const TABLE_MAP = [
   ['.tk-dbtn, .tk-coins', 't-dcoin'],
   ['.tk-shop b', 't-shop:1,3,4'], ['.tk-shop', 't-shop:1,2'], ['.tk-rate', 't-rate:1'], ['.tk-board', 't-board:1'],
   ['.tk-hands', 't-clock:1'], ['.tk-hh', 't-btns:1,2'], ['.tk-cam', 't-btns:3'], ['.tk-data', 't-btns:4'], ['.tk-dealer-wrap', 't-dealer:1'],
-  ['.tk-checks label', by(['t-checks:1', 't-checks:2'], (el) => (txt(el).includes('ストラドル') ? 't-checks:1' : 't-checks:2'))],
+  ['.tk-checks label', 't-checks:1'],
   ['.tk-next', 't-next:1'], ['.tk-back', 't-next:2'],
   ['.tk-reset', 't-top:1'], ['.tk-size', 't-clock:2'], ['.page-bar [data-ix-act="close"]', 't-top:2'], ['.page-bar [data-ix-act="system"]', 't-top:3'],
 ];
@@ -262,7 +265,8 @@ const MENU_MAP = [
   ['.tk-m-chips', 'm-prof:1'], ['.tk-m-traits', 'm-prof:2'],
   ['.tk-sp-seg', 'm-split:3'], ['.tk-sp', 'm-split'],
   ['.tk-st > div', by(['m-stats:2', 'm-stats:1,3'], (el) => (el.querySelector('small')?.textContent.trim() === 'ハンド' ? 'm-stats:2' : 'm-stats:1,3'))],
-  ['.tk-m-row', by(['m-rows:1', 'm-rows:2', 'm-rows:3'], (el) => ({ button: 'm-rows:1', away: 'm-rows:2', back: 'm-rows:2' }[el.dataset.v] || 'm-rows:3'))],
+  // ポストインの行は、見本にないバイザボタンの行も一緒に（v1.68.1〜）
+  ['.tk-m-row', by(['m-rows:1', 'm-rows:2', 'm-rows:3', 'm-rows:5,6', 'm-rows:7'], (el) => ({ button: 'm-rows:1', away: 'm-rows:2', back: 'm-rows:2', post: 'm-rows:5,6', bab: 'm-rows:5,6', str: 'm-rows:7' }[el.dataset.v] || 'm-rows:3'))],
 ];
 
 addScreens(['table', 'menu'], { map: { table: TABLE_MAP, menu: MENU_MAP }, tips: TIP_DEFS, mount: (el) => { if (el.dataset.ixScreen === 'table') mountTable(el); } });

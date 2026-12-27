@@ -17,8 +17,16 @@ const BACK_POS = ['CO', 'HJ', 'LJ', 'MP'];
    seats:    [席 | null]（index 0 = 1番の席。時計回り）
              席 = { kind:'player', id } | { kind:'me' } | { kind:'anon', aid }、一時離席中は away:true
    button:   ボタンの席の index | null（空席・一時離席の席ならデッドボタン）
-   straddle: ストラドルあり（外すまで続く）
+   straddle: （v1.68.0 まで）UTG のストラドルあり（外すまで続く）。v1.68.1〜 卓では使わない（ensureTable で false にする）。
+             HH 入力の任意入力の仮の卓（hhAuto.js）では今も「UTG のストラドル」として layout が読む
+   str:      席の index | null（ストラドル。席のメニューで付ける。そのハンドだけ。「次へ」で外れる。v1.68.1〜。ユーザー指定）
+             UTG〜CO の席なら、UTG からその席までの全員がストラドル（額は UTG＝BB の2倍、以降2倍ずつ）。その次の席から動く
+             ボタンの席ならボタンストラドル（BB の2倍。SB から動き、ボタンが最後）
+             UTG だけのストラドルは今まで通り記録と HH（s）を残す。2人以上・ボタンのストラドルは数字だけ数える（statsOnly）
    oneBig:   ワンビッグ（SB なし。「次へ」で外れる）
+   post:     [席の index]（ポストイン＝そのハンドだけ BB を払った人。ブラインド・ストラドル以外。「次へ」で外れる。v1.68.1〜）
+   bab:      席の index | null（バイザボタン＝SB の席の人が BB の額を払う。その人が BB、本来の BB の人は EP（ワンビッグと同じ並び）。「次へ」で外れる。v1.68.1〜）
+             ポストイン・バイザボタンがあるハンドは数字（VPIP など）だけ数える（記録を作らない・額を聞かない・HH 入力のリストで押せない。ユーザー指定）
    acts:     { 席の index: 'f' | 'c' | 'r' | 'x' }（入力中のハンド。最初のアクションだけ）
    amts:     { 席の index: 額 }（入力中のハンドで raise した人の額。オープン額・3bet 額など。v45〜）
    resp:     { 席の index: 'f' | 'c' | 'r' }（オープンした人が 3bet（cold 4bet）を受けた後のアクション。v45〜）
@@ -31,7 +39,7 @@ const BACK_POS = ['CO', 'HJ', 'LJ', 'MP'];
              tmp：スクショから読んで「仮」で座らせた人（確定するまで。v44〜）
                   { text（読んだ名前）, unread（読めなかった）, cands:[候補], similar:[似ている名前の候補] }
                   候補 = { who:{ kind:'player', id } | { kind:'me' }, why:'name'|'app'|'similar'|'seat', by? }
-   undo:     [{ button, oneBig, straddle, acts, rows:[{ seat, who, pos, act, d }], amts, resp, board, rate, recs, cards, hid, priv? }]（新しいものが最後。5回まで。cards・hid は v56〜）
+   undo:     [{ button, oneBig, straddle（UTG だけのストラドル＝HH の s）, str, acts, rows:[{ seat, who, pos, act, d }], amts, resp, board, rate, recs, cards, hid, priv? }]（新しいものが最後。5回まで。cards・hid は v56〜）
              priv：プライベート卓で数えたハンドの営業日（日付ごとの数字 state.privDays に足した日。「戻る」でそこから引く。v1.64.0〜）
              rows はプリフロップのアクション順。HH の入力（v47〜 リストから選んだハンド）にも使う（seat・act・straddle は v43〜）
              amts・resp・board・rate・recs は v45〜。recs＝「次へ」で自動で作った記録 [{ who, kind, id }]（「戻る」で消す）
@@ -66,6 +74,12 @@ export function ensureTable() {
     return s;
   });
   if (t.button != null && !(t.button >= 0 && t.button < t.size)) t.button = null;
+  // ポストイン・バイザボタン（v1.68.1〜）：席を離れた・一時離席の人は外す
+  t.post = Array.isArray(t.post) ? [...new Set(t.post.filter((i) => Number.isInteger(i) && isActive(t, i)))] : [];
+  if (t.bab != null && !(Number.isInteger(t.bab) && isActive(t, t.bab))) t.bab = null;
+  // ストラドル（v1.68.1〜 席のメニューで、そのハンドだけ）：前の「外すまで続く」ストラドルは外す
+  t.straddle = false;
+  if (t.str != null && !(Number.isInteger(t.str) && isActive(t, t.str))) t.str = null;
   return t;
 }
 
@@ -74,11 +88,13 @@ const isActive = (t, i) => !!t.seats[i] && !t.seats[i].away;
 /**
  * そのハンドのポジションとアクションの順番
  * labels：席ごとのポジション名（参加していない席は null）、order：プリフロップのアクション順（席の index）、
- * big：最後に動く強制ベットの席（BB、ストラドルありなら STR）。ok=false はボタンがない・参加者が2人未満
+ * big：最後に動く強制ベットの席（BB、ストラドルありなら最後の STR）。ok=false はボタンがない・参加者が2人未満
+ * strs：ストラドルの席（UTG から順。ボタンストラドルならボタンの席だけ）、strBtn：ボタンストラドルか、
+ * strMul：{ 席: BB の何倍 }（UTG＝2、以降2倍ずつ。ボタンストラドルは2）。v1.68.1〜
  */
 export function layout(t) {
   const n = t.size, labels = Array(n).fill(null);
-  const fail = { labels, order: [], big: null, ok: false };
+  const fail = { labels, order: [], big: null, ok: false, strs: [], strBtn: false, strMul: {} };
   if (t.button == null) return fail;
   const active = []; // ボタンの次から時計回り（ボタンの席が参加中なら最後に入る）
   for (let k = 1; k <= n; k++) { const i = (t.button + k) % n; if (isActive(t, i)) active.push(i); }
@@ -87,24 +103,66 @@ export function layout(t) {
   // ヘッズアップ：ボタンが SB で先に動く
   if (active.length === 2 && btnActive) {
     labels[t.button] = 'SB'; labels[active[0]] = 'BB';
-    return { labels, order: [t.button, active[0]], big: active[0], ok: true };
+    return { labels, order: [t.button, active[0]], big: active[0], ok: true, strs: [], strBtn: false, strMul: {} };
   }
   const q = btnActive ? active.slice(0, -1) : [...active];
   const blinds = [];
-  if (!t.oneBig) { const sb = q.shift(); labels[sb] = 'SB'; blinds.push(sb); }
+  // バイザボタン（v1.68.1〜）：SB の席の人が BB を払う＝ワンビッグと同じ並び（その人が BB、本来の BB の人から先に動く）
+  const bab = !t.oneBig && t.bab != null && q[0] === t.bab && q.length >= 2 ? t.bab : null;
+  if (!t.oneBig && bab == null) { const sb = q.shift(); labels[sb] = 'SB'; blinds.push(sb); }
   if (!q.length) return fail;
   const bb = q.shift(); labels[bb] = 'BB'; blinds.push(bb);
-  let str = null;
-  if (t.straddle && q.length) { str = q.shift(); labels[str] = 'STR'; }
+  // ストラドル（v1.68.1〜）：UTG〜CO の席なら UTG からその席まで全員、ボタンの席ならボタンだけ。古い straddle は UTG
+  const strBtn = t.str != null && btnActive && t.str === t.button;
+  const m = strBtn ? -1 : t.str != null ? q.indexOf(t.str) : t.straddle && q.length ? 0 : -1;
+  const strs = strBtn ? [t.button] : q.splice(0, m + 1);
+  const strMul = {};
+  strs.forEach((i, k) => { labels[i] = 'STR'; strMul[i] = strBtn ? 2 : 2 ** (k + 1); });
   // 残りはボタンから前へ CO → HJ → LJ → MP → EP → EP…（デッドボタンのときは BTN なしで CO から）
-  if (btnActive) labels[t.button] = 'BTN';
+  if (btnActive && !strBtn) labels[t.button] = 'BTN';
   for (let j = q.length - 1, k = 0; j >= 0; j--, k++) labels[q[j]] = BACK_POS[k] || 'EP';
-  const order = [...q, ...(btnActive ? [t.button] : []), ...blinds, ...(str != null ? [str] : [])];
-  return { labels, order, big: str ?? bb, ok: true };
+  // ボタンストラドルは SB から動き、ボタンが最後（ユーザー指定）
+  const order = strBtn ? [...blinds, ...q, t.button] : [...q, ...(btnActive ? [t.button] : []), ...blinds, ...strs];
+  return { labels, order, big: strs.length ? strs[strs.length - 1] : bb, ok: true, bab, strs, strBtn, strMul };
+}
+
+// ---------- ポストイン・バイザボタン（v1.68.1〜。ユーザー指定） ----------
+const FORCED = ['SB', 'BB', 'STR'];
+/** そのハンドでポストインしている席（ブラインド・ストラドルの席は除く） */
+export const postSeats = (t, L = layout(t)) => (L.ok ? (t.post || []).filter((i) => L.labels[i] && !FORCED.includes(L.labels[i])) : []);
+/** ポストインで BB を払っていてチェックできる席か（ストラドルがあるときはチェックできない。ユーザー指定） */
+const livePost = (t, i, L) => !L.strs?.length && postSeats(t, L).includes(i);
+/** 数字だけ数えるハンドか（ポストイン・バイザボタン・2人以上かボタンのストラドルがある。記録を作らない・額を聞かない・HH 入力のリストで押せない） */
+export const statsOnly = (t, L = layout(t)) => L.ok && (L.bab != null || postSeats(t, L).length > 0 || L.strBtn || L.strs.length >= 2);
+/** UTG だけのストラドルか（今まで通り記録と HH の s を残す） */
+export const utgStraddle = (L) => !!L.ok && L.strs.length === 1 && !L.strBtn;
+/**
+ * ストラドルを付けられる席（v1.68.1〜）：UTG〜CO の席（UTG から順）と、参加中のボタンの席。ヘッズアップ・ブラインドの席は不可
+ * 戻り値 { seats: [UTG…CO], btn: ボタンの席 | null }
+ */
+export function strCands(t) {
+  const L = layout({ ...t, str: null, straddle: false });
+  if (!L.ok || L.order.length <= 2) return { seats: [], btn: null };
+  return { seats: L.order.filter((i) => !['SB', 'BB', 'BTN'].includes(L.labels[i])), btn: L.labels[t.button] === 'BTN' ? t.button : null };
+}
+/** ストラドルを付ける・外す（並びが変わるので入力中のアクション・額は消す） */
+export function toggleStr(t, i) {
+  t.str = t.str === i ? null : i;
+  t.acts = {}; t.amts = {}; t.resp = {};
+}
+/** ポストインを付ける・外す（その席のアクションは入れ直し） */
+export function togglePost(t, i) {
+  t.post = (t.post || []).includes(i) ? t.post.filter((x) => x !== i) : [...(t.post || []), i];
+  delete t.acts[i];
+}
+/** バイザボタンを付ける・外す（並びが変わるので入力中のアクション・額は消す。ワンビッグの切り替えと同じ） */
+export function toggleBab(t, i) {
+  t.bab = t.bab === i ? null : i;
+  t.acts = {}; t.amts = {}; t.resp = {};
 }
 
 /** 入力されたアクション（未入力は fold。最後に動く強制ベットの席は check） */
-const rawAct = (t, i, L) => t.acts[i] || (i === L.big ? 'x' : 'f');
+const rawAct = (t, i, L) => t.acts[i] || (i === L.big || livePost(t, i, L) ? 'x' : 'f');
 
 /**
  * 表示・計測に使うアクション。最後に動く強制ベットの席は、ほかに raise があれば check → fold、
@@ -112,7 +170,15 @@ const rawAct = (t, i, L) => t.acts[i] || (i === L.big ? 'x' : 'f');
  */
 export function actOf(t, i, L = layout(t)) {
   const a = rawAct(t, i, L);
-  if (i !== L.big) return a;
+  if (i !== L.big) {
+    // ポストインの席（v1.68.1〜）：前に raise がなければチェック（call・fold もチェック）、前に raise があればチェックは fold
+    if (!livePost(t, i, L)) return a;
+    const k = L.order.indexOf(i);
+    const before = L.order.some((j, n) => n < k && rawAct(t, j, L) === 'r');
+    if (a === 'x' && before) return 'f';
+    if ((a === 'c' || a === 'f') && !before) return 'x';
+    return a;
+  }
   const raised = L.order.some((j) => j !== i && rawAct(t, j, L) === 'r');
   if (a === 'x' && raised) return 'f';
   if ((a === 'c' || a === 'f') && !raised) return 'x'; // raise がなければ call も fold もチェック
@@ -131,7 +197,7 @@ export function cycleAct(t, i) {
   let cur = rawAct(t, i, L);
   let seq;
   if (facing) { seq = ['f', 'c', 'r']; if (cur === 'x') cur = 'f'; }
-  else seq = i === L.big ? ['x', 'r', 'c', 'f'] : ['f', 'r', 'c'];
+  else seq = i === L.big ? ['x', 'r', 'c', 'f'] : livePost(t, i, L) ? ['x', 'r'] : ['f', 'r', 'c']; // ポストインの席は check → raise（v1.68.1〜）
   t.acts[i] = seq[(Math.max(0, seq.indexOf(cur)) + 1) % seq.length];
 }
 
@@ -178,7 +244,7 @@ export function computeHand(t, L = layout(t)) {
     const d = { h: 1, v: a === 'c' || a === 'r' ? 1 : 0, p: a === 'r' ? 1 : 0, to: 0, t: 0 };
     if (r1 >= 0) {
       if (k > r1 && (r2 < 0 || k <= r2)) d.to = 1;
-      if (k < r1 && a === 'c') d.to = 1;
+      if (k < r1 && (a === 'c' || (a === 'x' && livePost(t, i, L)))) d.to = 1; // ポストインでチェックした人もリンプと同じ（v1.68.1〜。AI 判断）
       if (k === r2) d.t = 1;
     }
     // Ft3：オープンした人が 3bet を受けて、その後のアクションを入れたとき（cold 4bet があったときは数えない）
@@ -344,7 +410,8 @@ export function nextHand(t) {
   if (!L.ok) return { error: '参加している人が2人以上必要です' };
   const res = computeHand(t, L);
   const priv = isPrivTable(t) ? businessDay() : null;
-  const recDefs = priv ? [] : handRecords(t, L); // プライベート卓では記録を作らない（ユーザー指定）
+  const so = statsOnly(t, L);
+  const recDefs = priv || so ? [] : handRecords(t, L); // プライベート卓・ポストイン・バイザボタンのハンドでは記録を作らない（ユーザー指定）
   const now = Date.now();
   const rows = [];
   for (const r of res.rows) {
@@ -370,14 +437,15 @@ export function nextHand(t) {
     list.push({ id, ...item, at: now });
     recs.push({ who, kind: r.kind, id });
   }
-  t.undo.push({ button: t.button, oneBig: t.oneBig, straddle: !!t.straddle, acts: { ...t.acts }, rows,
+  t.undo.push({ button: t.button, oneBig: t.oneBig, straddle: utgStraddle(L), str: t.str ?? null, acts: { ...t.acts }, rows,
     amts: { ...(t.amts || {}) }, resp: { ...(t.resp || {}) }, board: [...(t.board || [])], rate: tableRate(t), recs,
-    cards: { ...(t.cards || {}) }, hid: t.hid || uid('k'), ...(priv ? { priv } : {}) });
+    cards: { ...(t.cards || {}) }, hid: t.hid || uid('k'), ...(priv ? { priv } : {}),
+    post: [...(t.post || [])], bab: t.bab ?? null, ...(so ? { sp: true } : {}) });
   while (t.undo.length > UNDO_MAX) t.undo.shift();
   t.hands += 1;
   t.button = nextActive(t, t.button);
   t.acts = {}; t.amts = {}; t.resp = {}; t.board = []; t.cards = {}; t.hid = uid('k');
-  t.oneBig = false;
+  t.oneBig = false; t.post = []; t.bab = null; t.str = null;
   return { ok: true, walk: res.walk };
 }
 
@@ -395,6 +463,8 @@ export function undoHand(t) {
   t.button = u.button; t.oneBig = u.oneBig; t.acts = { ...u.acts };
   t.amts = { ...(u.amts || {}) }; t.resp = { ...(u.resp || {}) }; t.board = [...(u.board || [])];
   t.cards = { ...(u.cards || {}) }; t.hid = u.hid || uid('k'); // 入れたハンドは入力中に戻す（v56〜）
+  t.post = [...(u.post || [])]; t.bab = u.bab ?? null; // ポストイン・バイザボタン（v1.68.1〜）
+  t.str = u.str ?? null; // ストラドル（v1.68.1〜。v1.68.0 までの記録は UTG のストラドルを戻さない）
   t.hands = Math.max(0, t.hands - 1);
   return true;
 }
@@ -605,7 +675,7 @@ export function setAway(t, i, away) {
 }
 
 /** ボタンを動かす（空席・一時離席の席ならデッドボタン） */
-export function setButton(t, i) { t.button = i; t.acts = {}; t.amts = {}; t.resp = {}; t.cards = {}; }
+export function setButton(t, i) { t.button = i; t.acts = {}; t.amts = {}; t.resp = {}; t.cards = {}; t.post = []; t.bab = null; t.str = null; }
 
 /**
  * 名前なしの人の計測をプレイヤーに移す（新しく登録・登録済みのプレイヤーに付け替え）。
@@ -650,7 +720,7 @@ export function resize(t, size, at) {
     if (btnSeat != null && btnSeat > at) t.button = btnSeat + 1;
   }
   t.size = size;
-  t.acts = {}; t.amts = {}; t.resp = {}; t.cards = {}; t.undo = [];
+  t.acts = {}; t.amts = {}; t.resp = {}; t.cards = {}; t.undo = []; t.post = []; t.bab = null; t.str = null;
 }
 
 // ---------- 数字の集計 ----------
@@ -718,8 +788,9 @@ export function currentHand(t) {
   const L = layout(t);
   if (!L.ok) return null;
   const rows = computeHand(t, L).rows.filter((r) => r.who).map((r) => ({ seat: r.seat, who: r.who, pos: r.pos, act: r.act, d: r.d }));
-  return { button: t.button, oneBig: t.oneBig, straddle: !!t.straddle, acts: { ...t.acts }, rows,
-    amts: { ...(t.amts || {}) }, resp: { ...(t.resp || {}) }, board: [...(t.board || [])], rate: tableRate(t), cur: true, hid: t.hid };
+  return { button: t.button, oneBig: t.oneBig, straddle: utgStraddle(L), str: t.str ?? null, acts: { ...t.acts }, rows,
+    amts: { ...(t.amts || {}) }, resp: { ...(t.resp || {}) }, board: [...(t.board || [])], rate: tableRate(t), cur: true, hid: t.hid,
+    ...(statsOnly(t, L) ? { sp: true } : {}) };
 }
 
 // ---------- 自動の記録にハンドを入れる（v56〜。ユーザー指定） ----------
@@ -736,15 +807,15 @@ export function findHand(t, u) {
 const REC_LABEL = (kind, e) => (kind === 'rfi' ? (e?.limp ? 'L' : e?.iso ? 'iso' : 'RFI') : kind === 'coldcall' ? (e?.three ? '3cc' : 'cc') : '3bet');
 /**
  * ハンド h（findHand の戻り値）で who に自動で作った記録（「今」はこれから作る記録）
- * 戻り値 [{ kind, label, entry（記録。「今」は null）, seat（「今」のときの席）, cards（今入っているハンド） }]
+ * 戻り値 [{ kind, label, entry（記録。「今」は null）, item（「今」のときのこれから作る記録）, seat（「今」のときの席）, cards（今入っているハンド） }]
  */
 export function handTargets(t, h, who) {
   if (!h || !who || who.kind === 'me') return [];
   if (h.cur) {
     const seat = t.seats.findIndex((s) => sameWho(s, who));
     const L = layout(t);
-    if (seat < 0 || !L.ok) return [];
-    return handRecords(t, L).filter((d) => d.seat === seat).map((d) => ({ kind: d.kind, label: REC_LABEL(d.kind, d.item), entry: null, seat, cards: t.cards?.[seat] || [] }));
+    if (seat < 0 || !L.ok || statsOnly(t, L) || isPrivTable(t)) return []; // ポストイン・バイザボタン・プライベート卓のハンドは記録を作らない（v1.68.1〜）
+    return handRecords(t, L).filter((d) => d.seat === seat).map((d) => ({ kind: d.kind, label: REC_LABEL(d.kind, d.item), entry: null, item: d.item, seat, cards: t.cards?.[seat] || [] }));
   }
   const target = recTarget(t, who);
   return (h.recs || []).filter((r) => sameWho(r.who, who))
@@ -752,6 +823,110 @@ export function handTargets(t, h, who) {
     .filter(Boolean).map((x) => ({ ...x, label: REC_LABEL(x.kind, x.entry), seat: null, cards: x.entry.cards || [] }));
 }
 const sameCards = (a, b) => a.length === b.length && a.every((c, i) => c === b[i]);
+// ---------- 額を入れていないハンドの記録（v1.68.1〜。ユーザー指定：カードのあとに額を聞いて記録を作る） ----------
+/** 「次へ」で残したハンド u（undo の1件）を、そのときの卓の形に戻す（記録を作り直すため。席はそのハンドに参加した人だけ） */
+function handTable(t, u) {
+  const seats = Array(t.size).fill(null);
+  for (const r of u.rows || []) if (r.who && r.seat >= 0 && r.seat < t.size) seats[r.seat] = { ...r.who };
+  return { ...t, seats, button: u.button, oneBig: !!u.oneBig, str: u.str ?? null, straddle: u.str == null && !!u.straddle, acts: { ...(u.acts || {}) },
+    amts: { ...(u.amts || {}) }, resp: { ...(u.resp || {}) }, rate: u.rate || t.rate, post: [], bab: null, cards: {} };
+}
+/** 記録に要る額（open＝オープン額・three＝3bet 額） */
+const recNeeds = (kind, e) => (kind === 'rfi' ? (e.limp ? [] : ['open']) : kind === 'threebet' ? ['open', 'three'] : [e.three ? 'three' : 'open']);
+const RESP_WORD = { f: 'fold', c: 'call', r: '4bet' };
+/** 記録先の短い文（ハンドの記録のリスト。例「RFI 2.5bb・3betにfold」「cc 3bb vCO」。額がなければ「RFI 額？」） */
+export function recText(kind, e, missing = false) {
+  const lb = REC_LABEL(kind, e);
+  if (kind === 'rfi' && e.limp) return lb;
+  const bb = e.rate?.bb;
+  const x = (a) => (Number(a) > 0 && bb ? `${fmtRatio(Number(a) / bb)}bb` : '');
+  if (missing) return `${lb} 額？`;
+  if (kind === 'rfi') {
+    const vs = e.iso && e.vsLimp?.length ? ` v${e.vsLimp.join('&')}` : '';
+    let v3 = '';
+    if (e.vsAct === '3' || e.vsAct === 'c4') {
+      const nm = e.vsAct === 'c4' ? 'cold 4bet' : '3bet';
+      const w = e.vsAct === 'c4' && e.myAct === 'r' ? '5bet' : RESP_WORD[e.myAct];
+      v3 = w ? `・${nm}に${w}` : `・${nm}あり`;
+    }
+    return `${lb} ${x(e.amount)}${vs}${v3}`.trim();
+  }
+  return `${lb} ${x(e.amount)}${e.villainPos ? ` v${e.villainPos}` : ''}`.trim();
+}
+/**
+ * ハンド h（findHand の戻り値）で who に入る記録と、それに足りない額（ハンドの記録のリスト）
+ * 戻り値 { targets（handTargets）, def: 額を入れたら作る記録 { kind, item } | null, need: [{ seat, what:'open'|'three', pos }], text: 記録先の文 | '' }
+ * プライベート卓・ポストイン・バイザボタンのハンドは記録なし
+ */
+export function handPlan(t, h, who) {
+  const targets = handTargets(t, h, who);
+  const none = { targets, def: null, need: [], text: targets.length ? targets.map((x) => recText(x.kind, x.entry || x.item)).join('・') : '' };
+  if (!h || !who || who.kind === 'me') return none;
+  let pt, seat;
+  if (h.cur) {
+    if (isPrivTable(t)) return none;
+    pt = t; seat = t.seats.findIndex((s) => sameWho(s, who));
+  } else {
+    if (h.sp || h.priv) return none;
+    pt = handTable(t, h); seat = (h.rows || []).find((r) => sameWho(r.who, who))?.seat ?? -1;
+  }
+  const L = layout(pt);
+  if (seat < 0 || !L.ok || statsOnly(pt, L)) return none;
+  const f = raiseFlow(pt, L);
+  const miss = { open: f.open != null && !amtOf(pt, f.open) ? f.open : null, three: f.three != null && !amtOf(pt, f.three) ? f.three : null };
+  if (miss.open == null && miss.three == null) return none;
+  // 足りない額を仮の値で埋めて、その人に作る記録を見る（1人に1つ）
+  const fake = { ...pt.amts };
+  for (const w of ['open', 'three']) if (miss[w] != null) fake[miss[w]] = 1;
+  const d = handRecords({ ...pt, amts: fake }, L).find((x) => x.seat === seat);
+  if (!d) return none;
+  const need = recNeeds(d.kind, d.item).filter((w) => miss[w] != null).map((w) => ({ seat: miss[w], what: w, pos: recPos(L.labels[miss[w]]) }));
+  if (!need.length) return none;
+  return { targets, def: d, need, text: recText(d.kind, d.item, true) };
+}
+/**
+ * あとから入れた額（{ 席: 額 }）をハンド h に入れて、額がなくて作れなかった記録を作る（v1.68.1〜）
+ * 「今」は卓の額に入れるだけ（「次へ」で記録を作る）。「次へ」で残したハンドは、そのハンドの全員の記録を作り直す：
+ * 新しく作れる記録は作って recs に足す（「戻る」で消える）。すでにある記録は空だった額（3bet の額など）だけ埋める。
+ * 消した記録は作り直さない。戻り値：作った・直した記録の数
+ */
+export function fillHandAmounts(t, h, amts) {
+  if (!h) return 0;
+  if (h.cur) { for (const [k, v] of Object.entries(amts)) if (Number(v) > 0) t.amts[k] = Number(v); return 0; }
+  h.amts = { ...(h.amts || {}) };
+  for (const [k, v] of Object.entries(amts)) if (Number(v) > 0 && !(Number(h.amts[k]) > 0)) h.amts[k] = Number(v);
+  const pt = handTable(t, h);
+  const L = layout(pt);
+  if (!L.ok) return 0;
+  h.recs ||= [];
+  const now = Date.now();
+  let n = 0;
+  for (const r of handRecords(pt, L)) {
+    const who = whoOf(pt.seats[r.seat]);
+    const target = recTarget(t, who);
+    if (!target) continue;
+    const old = h.recs.find((x) => sameWho(x.who, who) && x.kind === r.kind);
+    if (old) {
+      const e = target[r.kind]?.find((x) => x.id === old.id);
+      if (!e) continue; // 消した記録は作り直さない
+      let ch = false;
+      for (const k of ['amount', 'openAmount', 'vsAmount']) if (e[k] == null && r.item[k] != null) { e[k] = r.item[k]; ch = true; }
+      if (ch) { n++; touch(who, now); }
+      continue;
+    }
+    const list = (target[r.kind] ||= []);
+    const cards = h.cards?.[r.seat];
+    const item = cards?.length ? { ...r.item, cards: [...cards] } : r.item;
+    if (hasSame({ [r.kind]: list }, r.kind, item)) continue;
+    const id = uid({ rfi: 'r', coldcall: 'c', threebet: 'b' }[r.kind]);
+    list.push({ id, ...item, at: now });
+    h.recs.push({ who, kind: r.kind, id });
+    touch(who, now);
+    n++;
+  }
+  return n;
+}
+
 /** 入れ替えになる記録があるか（すでに別のハンドが入っている） */
 export const cardsConflict = (targets, cards) => targets.some((x) => x.cards.length && !sameCards(x.cards, cards));
 /** 記録の名前（重なりを除いて「RFI・3bet」） */

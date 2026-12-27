@@ -1584,3 +1584,12 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .ix-dt-tabs { display: inline-grid; width: 140px; margin: 0; }
 /* v1.68.0：編集画面の「外見」の横に更新日（詳細の外見の欄をなくしたため。ユーザー指定） */
 .field-label .ed-app-at { margin-left: 8px; font-size: 11px; font-weight: 400; color: #aab4c3; letter-spacing: 0; }
+/* v1.68.1：ポストイン（P）・バイザボタン（btb）の印。席のポジションの右 */
+.tk-post-tag { margin-left: 3px; padding: 0 3px; border-radius: 3px; background: #ffc23d; color: #1a1300; font-style: normal; font-size: 9px; font-weight: 800; line-height: 13px; }
+/* 額を入れていないハンドの記録：額を聞くシート（v1.68.1〜） */
+.tk-amt-sheet .tk-amt { max-width: 300px; margin: 8px auto 10px; }
+.tk-amt .tk-pad-label { font-size: 13px; }
+.tk-amt .tk-pad-disp b { font-size: 26px; }
+.tk-amt .tk-pad-keys button { height: 46px; }
+/* ストラドルの席の印（BB の何倍か。v1.68.1〜。P・btb の黄色と明るさで見分ける） */
+.tk-str-tag { margin-left: 3px; padding: 0 3px; border-radius: 3px; background: #e8ecf2; color: #111; font-style: normal; font-size: 9px; font-weight: 800; line-height: 13px; }

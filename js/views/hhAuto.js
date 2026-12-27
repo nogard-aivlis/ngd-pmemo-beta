@@ -12,7 +12,7 @@ import { RANKS, SUITS, cardHTML, sortBoard, sortCards, isUnknown, unknownRowHTML
 import { numpadHTML, numpadPress } from '../numpad.js';
 import { openCardPicker } from './cardPicker.js';
 import { infoButtonHTML } from './info.js';
-import { ensureTable, layout, whoOf, handParts, handSummary, prevOpenAmount, hhPos, postflopRank, myLabel, findHand, handTargets, cardsConflict, setHandCards } from '../track.js';
+import { ensureTable, layout, whoOf, handParts, handSummary, prevOpenAmount, hhPos, postflopRank, myLabel, findHand, handTargets, cardsConflict, setHandCards, utgStraddle } from '../track.js';
 
 const sameRate = (a, b) => a && b && +a.sb === +b.sb && +a.bb === +b.bb && +a.ante === +b.ante;
 const defaultRate = () => {
@@ -77,7 +77,7 @@ export function openHHAuto({ playerId, table = false, hand = null, onHeld = null
     prev: okHand(hand),         // リストで選んだハンド（null なら任意入力：卓の人全員から選び、ボタンの席を選ぶ）
     orig: null, callers: [],    // 選んだ人（候補の key）
     auto: false,                // 選んだハンドから自動で選んだ
-    btn: null, straddle: !!T.straddle, oneBig: false, // 任意入力：そのハンドのボタンの席・ストラドル・ワンビッグ
+    btn: null, straddle: utgStraddle(layout(T)), oneBig: false, // 任意入力：そのハンドのボタンの席・ストラドル・ワンビッグ
     per: {},                    // 参加者ごとの最後の画面の入力 { key: { cards, action, actionBase, note } }
     tab: null,                  // 最後の画面で開いている参加者
   } : null;
