@@ -1593,3 +1593,57 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .tk-amt .tk-pad-keys button { height: 46px; }
 /* ストラドルの席の印（BB の何倍か。v1.68.1〜。P・btb の黄色と明るさで見分ける） */
 .tk-str-tag { margin-left: 3px; padding: 0 3px; border-radius: 3px; background: #e8ecf2; color: #111; font-style: normal; font-size: 9px; font-weight: 800; line-height: 13px; }
+
+/* ---------- レンジ表の自動塗り（v1.68.2〜）：タブの印・表の上の帯・傾向のスライダー ---------- */
+/* タブの右上の印（自＝自動・推＝推定・!＝ずれが大きい）。緑とオレンジは明るさも変える */
+.rg-tabs { padding-top: 7px; margin-top: 2px; }
+.rg-tab { position: relative; }
+.rg-tmk { position: absolute; top: -7px; right: 1px; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 8px; font-size: 9px; font-style: normal; font-weight: 800; line-height: 15px; text-align: center; pointer-events: none; }
+.rg-tmk.is-auto { background: #2e7d4f; color: #fff; }
+.rg-tmk.is-est { background: var(--bg); color: #7fd6a0; border: 1px dashed #7fd6a0; line-height: 13px; }
+.rg-tmk.is-warn { background: #ff8a1f; color: #111; }
+/* 表の上の帯 */
+.rg-auto { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface); font-size: 12px; }
+.rg-auto b { font-size: 12.5px; }
+.rg-auto small { color: var(--muted); font-size: 11px; }
+.rg-auto.is-on { border: 1px solid #2e7d4f; }
+.rg-auto.is-on b, .rg-auto.is-est b { color: #7fd6a0; }
+.rg-auto.is-est { border: 1px dashed #7fd6a0; }
+.rg-auto.is-warn { border: 1px solid #ff8a1f; background: rgba(255, 138, 31, .12); }
+.rg-auto.is-warn b { color: #ffb066; }
+.rg-auto-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; flex: 1 1 100%; }
+.rg-auto-back { height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); font-size: 12px; }
+.rg-auto.is-warn .rg-auto-back { height: 34px; padding: 0 14px; border-color: #ff8a1f; background: #ff8a1f; color: #111; font-weight: 800; }
+.rg-auto.is-manual, .rg-auto.is-few { padding: 2px; background: none; color: var(--muted); }
+.rg-auto.is-manual { justify-content: space-between; }
+/* 傾向のスライダー（％スライダーの下） */
+.rg-tilt { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); }
+.rg-tl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.rg-tl-reset { height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); font-size: 12px; }
+.rg-tl-reset:disabled { opacity: .4; }
+.rg-tl-tick, .rg-tl-row { display: grid; grid-template-columns: 74px 1fr 52px; align-items: center; gap: 8px; }
+.rg-tl-tick { margin-top: 6px; font-size: 10px; color: var(--muted); }
+.rg-tl-tick span:nth-child(2) { display: flex; justify-content: space-between; }
+.rg-tl-tick i { font-style: normal; }
+.rg-tl-row { margin: 2px 0; }
+.rg-tl-row b { font-size: 13px; }
+.rg-tl-row input { width: 100%; height: 28px; accent-color: var(--accent); }
+.rg-tl-row small { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.rg-tl-row.is-auto { opacity: .55; }
+.rg-tl-sep { margin: 6px 0; border-top: 1px solid var(--line); }
+.rg-tilt .hint { margin: 6px 0 0; }
+/* レンジ表の一覧の小さな図の印（v1.68.2〜。タブと同じ） */
+.rl-tile { position: relative; }
+.rl-tiles { padding-top: 6px; }
+/* 枠の上の辺の真ん中に乗せる（隣の図と見分けやすく。ユーザー指定） */
+.rl-tiles { padding-top: 8px; }
+.rl-tile .rg-tmk { top: -8px; right: auto; left: 50%; transform: translateX(-50%); min-width: 14px; height: 14px; line-height: 14px; font-size: 8.5px; }
+.rl-tile .rg-tmk.is-est { line-height: 12px; }
+/* インフォメーションの説明の見本：レンジ表のタブの印・帯（v1.68.2〜） */
+.ix-tmk { position: relative; display: inline-block; width: 18px; height: 16px; margin-right: 3px; vertical-align: middle; }
+.ix-tmk .rg-tmk { top: 0; right: auto; left: 0; }
+.ix-band { display: inline-flex; margin: 0; padding: 3px 7px; font-size: 11px; }
+.ix-band b { font-size: 11px; }
+.ix-band, .ix-smp .rg-auto-back { white-space: nowrap; }
+.ix-smp .rg-auto-back { display: inline-flex; align-items: center; padding: 0 6px; font-size: 10.5px; }
+.ix-screen .rg-tmk { pointer-events: auto; } /* インフォメーションの見本では印も押して調べられるように */

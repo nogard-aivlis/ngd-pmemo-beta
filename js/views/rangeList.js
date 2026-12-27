@@ -5,7 +5,7 @@ import { icon } from '../icons.js';
 import { openSheet } from '../ui.js';
 import { SCENES, rangeKey, hasRange, ACT_BITS, CELLS, ALL_POS, posColors, combinedCells, effectiveCells } from '../range.js';
 import { rangeMarks } from '../rangeData.js';
-import { openRange } from './rangeEditor.js';
+import { openRange, tableMarkHTML } from './rangeEditor.js';
 import { infoButtonHTML } from './info.js';
 
 // 表と同じ色（CSS の --act-r / --act-c / --act-f）
@@ -73,14 +73,14 @@ export function openRangeList({ playerId }) {
                       const made = effectiveCells(p, sc.id, x.id).some((v) => v); // 前のポジションから来た分だけでも図を出す
                       const n = rangeMarks(p, sc.id, x.id).length;
                       return `<button class="rl-tile ${made ? 'is-made' : ''}" data-act="open-range" data-scene="${sc.id}" data-pos="${x.id}">
-                        <span class="rl-pos">${esc(x.label)}</span>
+                        <span class="rl-pos">${esc(x.label)}</span>${tableMarkHTML(p, sc.id, x.id)}
                         ${made ? `<canvas class="rl-thumb" data-scene="${sc.id}" data-pos="${x.id}"></canvas>` : '<span class="rl-thumb rl-empty">未作成</span>'}
                         <span class="rl-n">${n ? `記録 ${n}` : '&nbsp;'}</span>
                       </button>`;
                     }).join('')}
                   </div>
                 </section>`).join('')}
-              <p class="hint">作った表は小さな図で表示します。「記録」は、その表に重ねて表示できるハンドの数です。</p>
+              <p class="hint">作った表は小さな図で表示します。「記録」は、その表に重ねて表示できるハンドの数です。右上の「自」は自動で塗った表、「推」は今までの数字から推定して塗った表、「!」は自分で塗った表が自動の形と大きくずれているものです。</p>
             </div>
           </div>`;
         el.querySelectorAll('canvas.rl-thumb').forEach((c) => drawThumb(c, c.dataset.all ? allFills(p, SCENES.find((s) => s.id === c.dataset.all)) : actFills(effectiveCells(p, c.dataset.scene, c.dataset.pos))));

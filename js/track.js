@@ -3,6 +3,7 @@
 import { state, businessDay, findPlayer, cleanAppNames, uid, useRate, seatOk, POSITIONS, findRakeSet, shopAff, isRegAff, isPrivAff, tbSide, PRIV_DAYS_MAX } from './store.js';
 import { esc, fmtRatio, rateLabel, groupRFI } from './format.js';
 import { hasSame } from './dedup.js';
+import { refreshAuto } from './rangeAuto.js';
 
 export const UNDO_MAX = 5;
 // 計測を保存するポジション（STR＝ストラドル。全体の数字には入るが、レンジ表の席別には入らない）
@@ -217,7 +218,10 @@ function statsOf(t, who) {
   return null;
 }
 // fo：3bet を受けた後のアクションを入れた回数（Ft3 の分母）、ff：そのうち fold した回数（v45〜）
-const ZERO = () => ({ h: 0, v: 0, p: 0, to: 0, t: 0, fo: 0, ff: 0 });
+// レンジ表の自動塗り用（v1.68.2〜）：ro＝RFI の機会（前に誰も参加していない）、rr＝そのうち raise、rl＝そのうちリンプ、
+//   oo＝オープンへの機会（オープンが1回だけ・まだ 3bet がない）、oc＝そのうち call、o3＝そのうち 3bet
+//   数字だけのハンド・プライベート卓・リンプの後の raise（iso）のハンドの oo は数えない
+const ZERO = () => ({ h: 0, v: 0, p: 0, to: 0, t: 0, fo: 0, ff: 0, ro: 0, rr: 0, rl: 0, oo: 0, oc: 0, o3: 0 });
 function addStats(stats, pos, d, sign = 1) {
   const o = (stats[pos] ||= ZERO());
   for (const k of Object.keys(ZERO())) o[k] = Math.max(0, (o[k] || 0) + sign * (d[k] || 0));
@@ -237,6 +241,10 @@ export function computeHand(t, L = layout(t)) {
   const r1 = acts.indexOf('r');
   const r2 = r1 < 0 ? -1 : acts.indexOf('r', r1 + 1);
   const r3 = r2 < 0 ? -1 : acts.indexOf('r', r2 + 1);
+  // レンジ表の自動塗り用の回数（v1.68.2〜）。数字だけのハンド・プライベート卓は数えない
+  const rg = !statsOnly(t, L) && !isPrivTable(t);
+  const firstIn = acts.findIndex((a) => a === 'c' || a === 'r'); // 最初に参加した人
+  const iso = r1 > 0 && acts.slice(0, r1).some((a) => a === 'c'); // オープンの前にリンプがある
   const rows = [];
   L.order.forEach((i, k) => {
     if (walk && k === last) return;
@@ -250,6 +258,20 @@ export function computeHand(t, L = layout(t)) {
     // Ft3：オープンした人が 3bet を受けて、その後のアクションを入れたとき（cold 4bet があったときは数えない）
     const resp = t.resp?.[i];
     if (k === r1 && r2 >= 0 && r3 < 0 && RESP.includes(resp)) { d.fo = 1; d.ff = resp === 'f' ? 1 : 0; }
+    if (rg) {
+      // RFI の機会：前に誰も参加していない。最後の強制ベットの席（BB・ストラドル）は除く
+      if (k !== last && L.labels[i] !== 'BB' && (firstIn < 0 || k <= firstIn)) {
+        d.ro = 1;
+        if (a === 'r') d.rr = 1;
+        if (a === 'c') d.rl = 1;
+      }
+      // オープンへの機会：オープンの後で、まだ 3bet がない（3bet した人は入る）
+      if (r1 >= 0 && !iso && k > r1 && (r2 < 0 || k <= r2)) {
+        d.oo = 1;
+        if (a === 'c') d.oc = 1;
+        if (k === r2) d.o3 = 1;
+      }
+    }
     rows.push({ seat: i, who: whoOf(t.seats[i]), pos: L.labels[i], act: a, d });
   });
   return { ok: true, rows, walk };
@@ -422,6 +444,8 @@ export function nextHand(t) {
     rows.push({ seat: r.seat, who: r.who, pos: r.pos, act: r.act, d: r.d });
   }
   if (priv) addPriv(t, priv, rows, 1);
+  // 数字が変わった人のレンジ表の自動の表を塗り直す（v1.68.2〜）
+  for (const r of rows) if (r.who.kind === 'player') refreshAuto(findPlayer(r.who.id));
   // 記録を作る（まったく同じ記録があれば足さない）
   const recs = [];
   for (const r of recDefs) {
@@ -454,6 +478,7 @@ export function undoHand(t) {
   const u = t.undo.pop();
   if (!u) return false;
   for (const r of u.rows) { const st = statsOf(t, r.who); if (st) addStats(st, r.pos, r.d, -1); }
+  for (const r of u.rows) if (r.who?.kind === 'player') refreshAuto(findPlayer(r.who.id)); // レンジ表の自動の表（v1.68.2〜）
   if (u.priv) addPriv(t, u.priv, u.rows, -1);
   // 自動で作った記録を消す（付け替え・削除で見つからなければ何もしない）
   for (const r of u.recs || []) {
@@ -687,6 +712,7 @@ export function anonToPlayer(t, aid, playerId, { shop = true } = {}) {
   if (!p || !a) return false;
   p.stats ||= {};
   for (const [pos, d] of Object.entries(a.stats)) addStats(p.stats, pos, d, 1);
+  refreshAuto(p); // レンジ表の自動の表を塗り直す（v1.68.2〜）
   movePriv(t, aid, { kind: 'player', id: playerId });
   // 計測卓から入れた HH も移す（まったく同じ HH があれば足さない）
   for (const h of a.hh || []) if (!hasSame(p, 'hh', h)) p.hh.push(h);

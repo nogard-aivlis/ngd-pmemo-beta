@@ -131,6 +131,6 @@ export function defaultRangePos(p, sceneId, { exclude = [], kind = null } = {}) 
   src.forEach((e) => consider(e.position, e.at));
   if (sceneId === 'iso') for (const e of p.rfi || []) if (e.iso) consider(isoPos(e.position, e.vsLimp || []), e.at);
   if (best) return best;
-  Object.entries(p.ranges || {}).forEach(([k, v]) => { const [s, pos] = k.split(':'); if (s === sceneId) consider(pos, v.updatedAt); });
+  Object.entries(p.ranges || {}).forEach(([k, v]) => { const [s, pos] = k.split(':'); if (s === sceneId && /[1-7]/.test(v?.c || '')) consider(pos, v.updatedAt); });
   return best || sc.find((x) => !exclude.includes(x)) || sc[0];
 }

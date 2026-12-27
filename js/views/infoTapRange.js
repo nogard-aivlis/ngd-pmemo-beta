@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { CELLS, topCells, ALL_POS, posColors, sceneOf } from '../range.js';
 import { symbolSVG } from '../rangeData.js';
 import { openRange } from './rangeEditor.js';
+import { refreshAuto } from '../rangeAuto.js';
 import { addScreens, tame, samplePlayer, ico, by } from './infoTap.js';
 
 /** 見本のプレイヤー：RFI のレンジ表を塗る（1＝raise・2＝call・4＝fold） */
@@ -29,14 +30,21 @@ function rangePlayer() {
     'rfi:BTN': paint((c) => set(c, top(40), 1)),
     'rfi:SB': paint((c) => { set(c, top(30), 1); set(c, top(55).filter((i) => !top(30).includes(i)), 2); }),
   };
+  // 自動塗り（v1.68.2〜）：MP は自動、CO は自分で塗った表が自動の形と大きくずれている（警告）。推定はインフォメーションに出さない（ユーザー指定）
+  p.stats = { ...p.stats,
+    MP: { h: 40, v: 6, p: 5, to: 6, t: 1, ro: 30, rr: 4 },
+    CO: { ...p.stats.CO, ro: 30, rr: 4 } };
+  refreshAuto(p, ['rfi'], 20);
   return p;
 }
 
 /** レンジ表の画面の HTML（見本）。表示の切り替え（平面・段差・斜め）は描くあいだだけ「平面」にする（斜めは画面で余白を詰めるため） */
 function rangeScreen(pos) {
-  const keep = state.settings.rangeView;
+  const keep = state.settings.rangeView, keepMin = state.settings.autoMin;
   state.settings.rangeView = 'flat';
-  try { return tame(openRange({ player: rangePlayer(), scene: 'rfi', pos, htmlOnly: true }) || ''); } finally { state.settings.rangeView = keep; }
+  state.settings.autoMin = 20; // 自動塗りの回数も、描くあいだだけ初めの 20回（見本の印・帯がいつも同じに出るように）
+  // 推定はインフォメーションに出さない（ユーザー指定）：画面の説明文から「推」の文を外す
+  try { return tame(openRange({ player: rangePlayer(), scene: 'rfi', pos, htmlOnly: true }) || '').replace('。今までの数字から推定したものは「推」', ''); } finally { state.settings.rangeView = keep; state.settings.autoMin = keepMin; }
 }
 
 export function rangeTapHTML() {
@@ -57,6 +65,8 @@ const mk = (sym, act) => `<i class="mk mk-${act}">${symbolSVG(sym)}</i>`;
 /** マス1つの見本（bg＝背景） */
 const cell = (name, bg, cls = '', marks = '') => `<span class="rg-cell ix-cell ${cls}" style="background:${bg}"><span>${name}</span>${marks ? `<span class="rg-mks">${marks}</span>` : ''}</span>`;
 const half = (a, b) => `linear-gradient(90deg, ${a} 50%, ${b} 50%)`;
+const tmk = (cls, t) => `<span class="ix-tmk"><i class="rg-tmk ${cls}">${t}</i></span>`;
+const band = (cls, html) => `<span class="rg-auto ${cls} ix-band">${html}</span>`;
 
 const TIP_DEFS = () => {
   const pcs = posColors(sceneOf('rfi'));
@@ -75,6 +85,7 @@ const TIP_DEFS = () => {
     'r-tabs': { no: 'R3', t: 'ポジションのタブ', rows: [
       [rtab('統合', false, true), '統合', 'その場面の全ポジションを重ねて見る（下の「統合のタブ」の確認画面）'],
       [rtab('CO', true), 'ポジション', 'そのポジションの表を塗る'],
+      [`${tmk('is-auto', '自')}${tmk('is-warn', '!')}`, '印', '自＝自動で塗った表、!＝自分で塗った表が自動の形と大きくずれている表。レンジ表の一覧の図にも出る'],
     ] },
     'r-stat': { no: 'R4', t: '計測卓の数字', rows: [
       [null, 'VPIP / PFR / 3bet / Ft3', '計測卓で数えたその席の数字（RFI・vsRFI の各ポジションのタブだけ。その席を数えていなければ出ない）。画像には入らない'],
@@ -103,13 +114,25 @@ const TIP_DEFS = () => {
       ['<span class="rg-pen rg-erase">消す</span>', '消す', 'なぞったマスを空にする'],
     ] },
     'r-slider': { no: 'R9', t: '% スライダー', rows: [
-      [null, '上位', '選んだアクションを強い順の上位から塗る（5% 刻み）。raise は範囲内の call のマスも raise にする'],
+      [null, '上位', '選んだアクションを強い順の上位から塗る（5% 刻み。RFI・vsRFI は傾向も反映）。raise は範囲内の call のマスも raise にする'],
       [null, 'raise込み', 'call は raise 込みの %。raise のマスはそのまま残し、上回った分だけ call を塗る'],
       [null, '下位', 'fold は弱い順の下位から塗る'],
     ] },
     'r-tools': { no: 'R10', t: '全部消す・ひとつ戻す', rows: [
       ['<span class="btn">↶ ひとつ戻す</span>', 'ひとつ戻す', '塗った操作を戻す（50 回まで）'],
-      ['<span class="btn">全部消す</span>', '全部消す', 'その表を全部消す（確認あり。ひとつ戻すで戻せる）'],
+      ['<span class="btn">全部消す</span>', '全部消す', 'その表を全部消す（確認あり。ひとつ戻すで戻せる）。RFI・vsRFI は空の「自分で塗った表」になり、自動では塗らない'],
+    ] },
+    'r-auto': { no: 'R13', t: '自動で塗る', rows: [
+      [band('is-on', '<b>自動</b><span>RFI 13%</span>'), '自動', 'RFI・vsRFI の空の表は、計測卓で数えた回数が設定の回数（システム →「計測卓」）になると自動で塗る。数字が変わるたびに塗り直す'],
+      [band('is-warn', '<b>⚠ ずれ大</b>'), '自分で塗った表', '自動の表に塗ると自分で塗った表になり、自動では塗り直さない。自動の形と大きくずれると警告が出る'],
+      ['<span class="rg-auto-back">自動塗りに戻す</span>', '自動塗りに戻す', '自分で塗った表を自動の表に戻す（ひとつ戻すで戻せる）'],
+      [null, 'vsRFI', '上から raise だけ・raise と call の混合・call だけの順に塗る'],
+    ] },
+    'r-tilt': { no: 'R14', t: '傾向', rows: [
+      [null, 'Ax・pp・スーテッド・2BW・コネクタ', 'その分類のハンドを多め／少なめに（その場面の全ポジション共通）。塗る量は変えず形だけ変える（自動の表と % スライダー）'],
+      [null, 'その他', 'どの分類にも入らないハンド。ほかの5本と反対に自動で動く'],
+      [null, '混合', 'vsRFI だけ。raise と call を両方入れるマスの量（初めは半分）'],
+      ['<span class="rg-tl-reset">全部 並 に戻す</span>', '全部 並 に戻す', '5本を「並」に戻す（混合はそのまま）'],
     ] },
     'r-all': { no: 'R11', t: '統合のマス', rows: [
       [`${cell('AA', pcs[0].color, 'is-set')}${cell('A5s', pcs[2].color, 'is-set is-light')}${cell('K9s', pcs[4].color, 'is-set')}`, 'マスの色', 'そのアクションが入っている一番早いポジションの色（見るだけ。直すときは各ポジションのタブで）'],
@@ -126,6 +149,8 @@ const TIP_DEFS = () => {
 const BASE = [
   ['.page-bar [data-ix-act="close"]', 'r-top:1'], ['.page-bar h1', 'r-top:2'], ['.rg-save', 'r-top:3'],
   ['.rg-scene', by(['r-scene:1', 'r-scene:2', 'r-scene:3', 'r-scene:4'], (el) => `r-scene:${{ rfi: 1, vsrfi: 2, vs3: 3, iso: 4 }[el.dataset.v] || 1}`)],
+  // タブの印（自動塗り。v1.68.2〜）：印の種類の説明と一緒に
+  ['.rg-tmk.is-auto', 'r-tabs:3+r-auto:1,4'], ['.rg-tmk.is-warn', 'r-tabs:3+r-auto:2,3'],
   ['.rg-tab-all', 'r-tabs:1'], ['.rg-tab', 'r-tabs:2'], ['.rg-stat', 'r-stat:1'],
   // 記号の絞り込み：見本は RFI なので、vsRFI の記号・L・Jam の説明もサイズの記号と一緒に
   ['.rg-lg', by(['r-legend:6', 'r-legend:4,6', 'r-legend:3,6', 'r-legend:1,2,3,5,6'], (el) => {
@@ -138,8 +163,12 @@ const RANGE_MAP = [...BASE,
   // マス（ハンド）は探しにくいので、まとめて出す（ユーザー指定）
   ['.rg-grid', 'r-cell'],
   ['.rg-erase', 'r-pens:2'], ['.rg-pen', 'r-pens:1'], ['.rg-slider', 'r-slider:1,2,3'],
+  // 表の上の帯と傾向のスライダー（v1.68.2〜）
+  ['.rg-auto-back', 'r-auto:3'],
+  ['.rg-auto', by(['r-auto:1,4', 'r-auto:2,3'], (el) => (el.classList.contains('is-warn') || el.classList.contains('is-manual') ? 'r-auto:2,3' : 'r-auto:1,4'))],
+  ['.rg-tl-reset', 'r-tilt:4'], ['.rg-tl-row.is-auto', 'r-tilt:2'], ['.rg-tl-row', 'r-tilt:1,3'], ['.rg-tilt', 'r-tilt:1,2,3'],
   ['.rg-tools [data-ix-act="undo"]', 'r-tools:1'], ['.rg-tools [data-ix-act="clear"]', 'r-tools:2'],
-  ['.rg-hint', by(['r-cell:3', 'r-pens:1'], (el) => (el.textContent.includes('暗い色') ? 'r-cell:3' : 'r-pens:1'))],
+  ['.rg-hint', by(['r-cell:3', 'r-auto:1,2', 'r-pens:1'], (el) => (el.textContent.includes('暗い色') ? 'r-cell:3' : el.textContent.includes('自動で塗ります') ? 'r-auto:1,2' : 'r-pens:1'))],
 ];
 const ALL_MAP = [...BASE,
   ['.rg-pc', 'r-pcs:2'], ['.rg-view', 'r-all:3'], ['.rg-poslg', 'r-poslg:1'],

@@ -94,6 +94,9 @@ const TIP_DEFS = () => ({
   's-flick': { no: 'S17', t: '左右のフリックで切り替え', rows: [
     ['<span class="switch on"><i></i></span>', 'オン・オフ', '左右のフリック入力で、計測卓とメモを行き来できます。画面の端では反応しません'],
   ] },
+  's-auto': { no: 'S18', t: 'レンジ表を自動で塗る回数', rows: [
+    [stepper('20回'), '回数', 'RFI・vsRFI の機会がこの回数になったら、空のレンジ表を自動で塗る（5〜200回）。少ないと早く塗れるが誤差が大きい'],
+  ] },
   's-mark': { no: 'S13', t: '計測卓のマーカーの大きさ', rows: [
     [stepper('12px'), '大きさ', '分割マーカー（R・I・O・B）の丸の大きさ'],
   ] },
@@ -118,9 +121,9 @@ const TIP_DEFS = () => ({
 // 赤い点は見本に出ないことがあるので、タブの説明と一緒に
 const HEAD = [['.page-bar .ic', 's-top:1'], ['.sys-head-ver', 's-top:2'], ['.sys-tabs', 's-top:3,4']];
 /** 段階の −／＋ の行：中の操作の目印で決める */
-const stepRow = by(['s-hour:1', 's-scale:1', 's-hands:1', 's-fade:1', 's-mark:1'], (el) => {
+const stepRow = by(['s-hour:1', 's-scale:1', 's-hands:1', 's-fade:1', 's-mark:1', 's-auto:1'], (el) => {
   const act = el.querySelector('.stepper [data-ix-act]')?.dataset.ixAct;
-  return { hour: 's-hour:1', ls: 's-scale:1', hm: 's-hands:1', fm: 's-fade:1', mk: 's-mark:1' }[act] || null;
+  return { hour: 's-hour:1', ls: 's-scale:1', hm: 's-hands:1', fm: 's-fade:1', mk: 's-mark:1', am: 's-auto:1' }[act] || null;
 });
 const MAPS = {
   'sys-base': [...HEAD, ['[data-ix-act="me"]', 's-me'], ['[data-ix-act="tags"]', 's-names:1'], ['[data-ix-act="affs"]', 's-names:2'], ['[data-ix-act="rates"]', 's-names:3'],

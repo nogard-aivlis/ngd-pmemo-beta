@@ -1,5 +1,6 @@
 // システム画面
-import { state, commit, businessDay, isFixedAff, isPrivAff, isRegName, isPrivName, MARK_SIZES, markSize, LIST_SCALES, listScale, HANDS_MAXES, handsMax, FADE_MONTHS, fadeMonths, TK_COLORS, tkColor, applyTkColors } from '../store.js';
+import { state, commit, businessDay, isFixedAff, isPrivAff, isRegName, isPrivName, AUTO_MINS, autoMin, MARK_SIZES, markSize, LIST_SCALES, listScale, HANDS_MAXES, handsMax, FADE_MONTHS, fadeMonths, TK_COLORS, tkColor, applyTkColors } from '../store.js';
+import { refreshAllAuto } from '../rangeAuto.js';
 import { playerItemHTML } from './list.js';
 import { applyMarkSize } from './table.js';
 import { esc, rateLabel, compareRate } from '../format.js';
@@ -122,6 +123,16 @@ export function sysBodyHTML(tab, { privDay = null } = {}) {
       </div>
     </div>
     <div class="sys-group">
+      <div class="sys-row sys-row-static sys-auto-row">
+        <span>レンジ表を自動で塗る回数<small>RFI・vsRFI の機会がこの回数になったら、空の表を自動で塗ります<br>回数を少なくするとレンジ表への反映は早くなりますが、誤差が大きくなります</small></span>
+        <div class="stepper">
+          <button data-act="am" data-v="-1" aria-label="少なく" ${autoMin() <= AUTO_MINS[0] ? 'disabled' : ''}>−</button>
+          <span class="stepper-val">${autoMin()}回</span>
+          <button data-act="am" data-v="1" aria-label="多く" ${autoMin() >= AUTO_MINS[AUTO_MINS.length - 1] ? 'disabled' : ''}>＋</button>
+        </div>
+      </div>
+    </div>
+    <div class="sys-group">
       <div class="sys-row sys-row-static">
         <span>計測卓のマーカーの大きさ<small>分割ある人の R・I・O・B の丸</small></span>
         <div class="stepper">
@@ -163,6 +174,15 @@ export function openSystem({ tab = 'base', onClose = null } = {}) {
         break;
       }
       case 'flick': state.settings.flick = !state.settings.flick; commit(); draw(); break;
+      case 'am': { // レンジ表を自動で塗る回数（v1.68.2〜）。変えたら全員の自動の表を塗り直す
+        const n = AUTO_MINS.indexOf(autoMin()) + Number(b.dataset.v);
+        if (n < 0 || n >= AUTO_MINS.length) return;
+        state.settings.autoMin = AUTO_MINS[n];
+        refreshAllAuto();
+        commit();
+        draw();
+        break;
+      }
       case 'mk': {
         const n = MARK_SIZES.indexOf(markSize()) + Number(b.dataset.v);
         if (n < 0 || n >= MARK_SIZES.length) return;

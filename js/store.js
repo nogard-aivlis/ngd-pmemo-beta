@@ -57,9 +57,12 @@ export const PF_LABEL = { o: 'オリジナル', c: 'コーラー' };
                // side：v39 までの IP / OOP の記録で席が分からないものだけ持つ（表示用。席を選んで保存すると消える）
      tbView: 'ratio' | 'amount',   // 一覧の3bet表示（倍率／額）。未設定は倍率。v58〜 詳細の 3bet のまとめ方も同じ
      dtShow: { rfi?, iso?, cc?, cc3?, tb?: true },   // v58〜 詳細の枠ごとに付随情報（vHJ・3bet への対応）を出す。ない＝出さない（ユーザー指定）
+     rangeTilt: { rfi?: { ax, pp, s, bw, cn }, vsrfi?: { ax, pp, s, bw, cn, mix } },   // v1.68.2〜 レンジ表の傾向（cleanRangeTilt）
+     ranges: { '場面:ポジション': { c, updatedAt, auto?: 'exact'|'est' } },   // レンジ表（range.js）。auto＝自動で塗った表（v1.68.2〜。ない＝自分で塗った表）
      hh:       [{ id, situation, multiway, straddle, heroPos, pfAction, villainPos:[...], board:[], cards:[], action, note, at }],
                // straddle：ストラドルがあったハンド（表示は「s」。v43〜）。villainPos は同じポジションを人数分持つ（EP 同士など。v43〜）
      stats: { ポジション: { h, v, p, to, t } },   // 計測卓で数えた回数（v42〜）。ポジションは EP〜BB と STR（ストラドル）
+                                                // fo・ff（Ft3。v45〜）、ro・rr・rl・oo・oc・o3（レンジ表の自動塗り用の機会と回数。v1.68.2〜。track.js の ZERO）。古いデータにないキーは 0
                // h：数えたハンド数（BB・ストラドルのウォークは数えない）、v：VPIP、p：PFR、to：3bet の機会、t：3bet
      createdAt, updatedAt
    }],
@@ -82,7 +85,8 @@ export const PF_LABEL = { o: 'オリジナル', c: 'コーラー' };
                fadeMonths:0〜6（一覧で、これより前の記録の額・ハンドを薄くする（月）。0＝今日の営業日より前。v62〜）,
                tkColor:{ felt, seat, dealer }（計測卓の色。値は TK_COLORS の id。v1.64.3〜）,
                flick:true|false（左右のフリックで計測卓と一覧を切り替える。初めはオフ。v1.67.0〜）,
-               dtTab:'rfi'|'iso'|'cc'|'cc3'|'tb'|'hh'（詳細で選んでいる記録のタブ。プレイヤー共通。v1.68.0〜） }
+               dtTab:'rfi'|'iso'|'cc'|'cc3'|'tb'|'hh'（詳細で選んでいる記録のタブ。プレイヤー共通。v1.68.0〜）,
+               autoMin:5〜200（レンジ表を自動で塗る回数。AUTO_MINS。初期 20。v1.68.2〜） }
    lastBackupAt：最後に「共有して保存」した時刻（ダウンロードは数えない）
  }
  カードは "As" "Td" "8h" "3c" の形式（ランク + スート s/h/d/c）
@@ -189,7 +193,7 @@ export function defaultState() {
     me: { name: '自分', stats: {}, appNames: [] },
     table: null,
     privDays: [],
-    settings: { dayStartHour: 5, tagFilter: [], lastBackupAt: null, backupNotify: false, rangeView: 'flat', markSize: 12, listScale: 100, handsMax: 8, fadeMonths: 1, tkColor: { ...TK_COLOR_DEF }, flick: false, dtTab: 'rfi' },
+    settings: { dayStartHour: 5, tagFilter: [], lastBackupAt: null, backupNotify: false, rangeView: 'flat', markSize: 12, listScale: 100, handsMax: 8, fadeMonths: 1, tkColor: { ...TK_COLOR_DEF }, flick: false, dtTab: 'rfi', autoMin: 20 },
   };
 }
 
@@ -373,6 +377,42 @@ export function cleanDtShow(h) {
   return out;
 }
 
+/** レンジ表を自動で塗る回数（機会がこの回数になったら空の表を塗る。v1.68.2〜。ユーザー指定：5〜200回。刻みは AI 判断） */
+export const AUTO_MINS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200];
+export const autoMin = () => (AUTO_MINS.includes(state.settings?.autoMin) ? state.settings.autoMin : 20);
+
+/**
+ * レンジ表の傾向（v1.68.2〜。プレイヤーの rangeTilt）：{ rfi: { ax, pp, s, bw, cn }, vsrfi: { ax, pp, s, bw, cn, mix } }
+ * ax・pp・s・bw・cn（コネクタ）は −2〜2（0.25 刻み。0＝並）、mix は vsRFI の raise と call の混合の量 0〜1（初期 0.5）
+ */
+export const TILT_KEYS = ['ax', 'pp', 's', 'bw', 'cn'];
+export const TILT_MAX = 2, TILT_STEP = 0.25, MIX_DEF = 0.5, MIX_STEP = 0.1;
+export const TILT_SCENES = ['rfi', 'vsrfi'];
+const snap = (v, step, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v / step) * step));
+/** 傾向を整える（知らない値・範囲外を直す。全部初期の値の場面は持たない） */
+export function cleanRangeTilt(t) {
+  const out = {};
+  if (!t || typeof t !== 'object') return out;
+  for (const sc of TILT_SCENES) {
+    const o = t[sc];
+    if (!o || typeof o !== 'object') continue;
+    const x = {};
+    for (const k of TILT_KEYS) { const v = Number(o[k]); if (Number.isFinite(v) && v) { const w = snap(v, TILT_STEP, -TILT_MAX, TILT_MAX); if (w) x[k] = w; } }
+    if (sc === 'vsrfi') { const m = Number(o.mix); if (Number.isFinite(m)) { const w = Math.round(snap(m, MIX_STEP, 0, 1) * 10) / 10; if (w !== MIX_DEF) x.mix = w; } }
+    if (Object.keys(x).length) out[sc] = x;
+  }
+  return out;
+}
+/** 場面の傾向（初期の値で埋めたもの） */
+export function tiltOf(p, sc) {
+  const o = p?.rangeTilt?.[sc] || {};
+  const x = Object.fromEntries(TILT_KEYS.map((k) => [k, o[k] || 0]));
+  if (sc === 'vsrfi') x.mix = o.mix ?? MIX_DEF;
+  return x;
+}
+/** レンジ表の自動の印（v1.68.2〜。ranges の auto）：'exact'＝新しい数え方、'est'＝今までの数字から推定 */
+export const AUTO_KINDS = ['exact', 'est'];
+
 export function migrate(raw) {
   const d = defaultState();
   const s = { ...d, ...raw, settings: { ...d.settings, ...(raw?.settings || {}) } };
@@ -390,6 +430,8 @@ export function migrate(raw) {
   s.settings.flick = s.settings.flick === true;
   // v1.68.0：詳細で選んでいる記録のタブ。ない・知らない値は RFI
   s.settings.dtTab = DT_TABS.includes(s.settings.dtTab) ? s.settings.dtTab : 'rfi';
+  // v1.68.2：レンジ表を自動で塗る回数。ない・範囲外なら 20
+  s.settings.autoMin = AUTO_MINS.includes(Number(s.settings.autoMin)) ? Number(s.settings.autoMin) : 20;
   // v1.64.3：計測卓の色。ない・知らない値は初期の色
   { const c = s.settings.tkColor && typeof s.settings.tkColor === 'object' ? s.settings.tkColor : {};
     s.settings.tkColor = Object.fromEntries(Object.keys(TK_COLORS).map((k) => [k, okTkColor(k, c[k]) ? c[k] : TK_COLOR_DEF[k]])); }
@@ -400,7 +442,12 @@ export function migrate(raw) {
     ...p,
     appNames: cleanAppNames(p?.appNames), // v44：アプリ上の名前
     dtShow: cleanDtShow(p?.dtShow), // v58：詳細の枠ごとの付随情報（vHJ など）を出す（初期は出さない）
+    rangeTilt: cleanRangeTilt(p?.rangeTilt), // v1.68.2：レンジ表の傾向
   }));
+  // v1.68.2：レンジ表の自動の印。知らない値は消す（自分で塗った表として扱う）
+  s.players.forEach((p) => {
+    for (const r of Object.values(p.ranges || {})) if (r && 'auto' in r && !AUTO_KINDS.includes(r.auto)) delete r.auto;
+  });
   s.players.forEach((p) => p.threebet.forEach((e) => {
     if (e.cc == null) e.cc = 0;
     // v40：3bet のポジションを IP / OOP / bvb から席に変更。bvb は BB が SB に 3bet したときだけなので席に直せる
@@ -436,10 +483,16 @@ export function migrate(raw) {
 // 端末に保存したデータがあったか（v64〜。初めて使う端末ではバージョンアップのお知らせを出さない。whatsNew.js）
 export let hadSaved = false;
 
+// データを読み込んだ・置き換えたあとに呼ぶ処理（v1.68.2〜。レンジ表の自動の表を塗り直す＝rangeAuto.js が登録する。
+// store.js から rangeAuto.js を import すると循環するため、登録する形にした）
+const loadHooks = [];
+export const addLoadHook = (fn) => { loadHooks.push(fn); };
+const runLoadHooks = () => loadHooks.forEach((fn) => { try { fn(state); } catch (e) { console.error('load hook failed', e); } });
+
 export async function load() {
   try {
     const v = await readDB();
-    if (v) { state = migrate(v); hadSaved = true; }
+    if (v) { state = migrate(v); hadSaved = true; runLoadHooks(); }
   } catch (e) { console.error('load failed', e); }
   try {
     const p = await readPrev();
@@ -453,6 +506,7 @@ export async function load() {
 /** デモ表示などで中身を差し替える（persist=false なら保存しない） */
 export function replaceState(s, { persist = true } = {}) {
   state = migrate(s);
+  runLoadHooks();
   persistEnabled = persist;
   if (!persist) prevInfo = null; // デモでは「元に戻す」を出さない
   pruneHistory();

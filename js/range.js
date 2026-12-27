@@ -126,10 +126,15 @@ export function effectiveCells(player, scId, posId) {
   return bits.map((inh, i) => mergeCell(Number(own[i]), inh));
 }
 
-/** 保存（全部未設定なら削除）。プレイヤーの更新日時も更新する */
+// 自動で塗る場面（rangeAuto.js の AUTO_POS と同じ。v1.68.2〜）
+const AUTO_SCENES = new Set(['rfi', 'vsrfi']);
+/**
+ * 自分で塗った分を保存する（自動の印 auto は外れる＝自分で塗った表になる。v1.68.2〜）。プレイヤーの更新日時も更新する
+ * 全部未設定なら削除。ただし RFI・vsRFI は空のまま残す（空の表は自動で塗るので、全部消した表を塗り直さないように。v1.68.2〜）
+ */
 export function saveCells(player, key, cells) {
   if (!player.ranges) player.ranges = {};
-  if (/[1-7]/.test(cells)) player.ranges[key] = { c: cells, updatedAt: Date.now() };
+  if (/[1-7]/.test(cells) || AUTO_SCENES.has(key.split(':')[0])) player.ranges[key] = { c: cells, updatedAt: Date.now() };
   else delete player.ranges[key];
   player.updatedAt = Date.now();
   commit();
