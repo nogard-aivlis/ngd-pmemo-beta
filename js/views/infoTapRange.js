@@ -67,6 +67,7 @@ const cell = (name, bg, cls = '', marks = '') => `<span class="rg-cell ix-cell $
 const half = (a, b) => `linear-gradient(90deg, ${a} 50%, ${b} 50%)`;
 const tmk = (cls, t) => `<span class="ix-tmk"><i class="rg-tmk ${cls}">${t}</i></span>`;
 const band = (cls, html) => `<span class="rg-auto ${cls} ix-band">${html}</span>`;
+const dtabs = (list) => `<span class="rg-dtabs ix-dtabs">${list.map((t, i) => `<span class="rg-dtab ${i ? '' : 'on'}">${t}</span>`).join('')}</span>`;
 
 const TIP_DEFS = () => {
   const pcs = posColors(sceneOf('rfi'));
@@ -107,7 +108,7 @@ const TIP_DEFS = () => {
       [cell('KJs', half('var(--act-r)', 'var(--act-c)'), 'is-set'), '2色', '1つのマスに複数のアクションを入れると、左から raise・call・fold の順に塗り分ける'],
       [cell('AA', 'var(--act-r-dim)', 'is-set is-inh'), '暗い色', '前のポジションの raise・call（RFI・vsRFI。表示だけで、この表には保存しない）。raise を塗ると上書き、call・fold を塗ると並べる'],
       [cell('AKo', 'var(--act-r)', 'is-set', mk('●', 0) + mk('◯', 0)), '記号', '記録したハンド（上の「記録の記号」）。3つまでは普通の大きさ、4つ以上は小さくして並べる'],
-      [null, '長押し', 'そのハンドの記録の詳細（統合はタップで、ポジションごとのアクションも）'],
+      [null, '長押し', 'そのハンドの記録の詳細を下の欄に出す（統合はタップで、ポジションごとのアクションも）'],
     ] },
     'r-pens': { no: 'R8', t: 'ペン', rows: [
       [`${pen('a-r', 'raise', true)}${pen('a-c', 'call')}${pen('a-f', 'fold')}`, 'raise / call / fold', '選んでマスをタップするか、なぞって塗る。同じアクションのマスをもう一度なぞると外れる。塗るたびに保存'],
@@ -133,6 +134,10 @@ const TIP_DEFS = () => {
       [null, 'その他', 'どの分類にも入らないハンド。ほかの5本と反対に自動で動く'],
       [null, '混合', 'vsRFI だけ。raise と call を両方入れるマスの量（初めは半分）'],
       ['<span class="rg-tl-reset">全部 並 に戻す</span>', '全部 並 に戻す', '5本を「並」に戻す（混合はそのまま）'],
+    ] },
+    'r-dock': { no: 'R15', t: '下の欄', rows: [
+      [dtabs(['塗る', '傾向', '説明']), '下の欄', '表の下（広い画面は右）。タブで「塗る」（ペン・% スライダー・全部消す・ひとつ戻す）・「傾向」（RFI・vsRFI）・「説明」を切り替える。画面はスクロールしない。表を塗れるのは「塗る」のときだけ（ほかのタブでは、マスを押すと記録を見る）'],
+      [dtabs(['表示', '説明']), '統合', '「表示」（raise / call・平面／段差／斜め）と「説明」'],
     ] },
     'r-all': { no: 'R11', t: '統合のマス', rows: [
       [`${cell('AA', pcs[0].color, 'is-set')}${cell('A5s', pcs[2].color, 'is-set is-light')}${cell('K9s', pcs[4].color, 'is-set')}`, 'マスの色', 'そのアクションが入っている一番早いポジションの色（見るだけ。直すときは各ポジションのタブで）'],
@@ -167,11 +172,12 @@ const RANGE_MAP = [...BASE,
   ['.rg-auto-back', 'r-auto:3'],
   ['.rg-auto', by(['r-auto:1,4', 'r-auto:2,3'], (el) => (el.classList.contains('is-warn') || el.classList.contains('is-manual') ? 'r-auto:2,3' : 'r-auto:1,4'))],
   ['.rg-tl-reset', 'r-tilt:4'], ['.rg-tl-row.is-auto', 'r-tilt:2'], ['.rg-tl-row', 'r-tilt:1,3'], ['.rg-tilt', 'r-tilt:1,2,3'],
+  ['.rg-dtabs', 'r-dock:1'], // 下の欄のタブ（v1.69.0〜）
   ['.rg-tools [data-ix-act="undo"]', 'r-tools:1'], ['.rg-tools [data-ix-act="clear"]', 'r-tools:2'],
-  ['.rg-hint', by(['r-cell:3', 'r-auto:1,2', 'r-pens:1'], (el) => (el.textContent.includes('暗い色') ? 'r-cell:3' : el.textContent.includes('自動で塗ります') ? 'r-auto:1,2' : 'r-pens:1'))],
+  ['.rg-hint', by(['r-cell:3', 'r-auto:1,2', 'r-tilt:1,2,3', 'r-pens:1'], (el) => (el.textContent.includes('暗い色') ? 'r-cell:3' : el.textContent.includes('自動で塗ります') ? 'r-auto:1,2' : el.textContent.startsWith('傾向：') ? 'r-tilt:1,2,3' : 'r-pens:1'))],
 ];
 const ALL_MAP = [...BASE,
-  ['.rg-pc', 'r-pcs:2'], ['.rg-view', 'r-all:3'], ['.rg-poslg', 'r-poslg:1'],
+  ['.rg-dtabs', 'r-dock:2'], ['.rg-pc', 'r-pcs:2'], ['.rg-view', 'r-all:3'], ['.rg-poslg', 'r-poslg:1'],
   ['.rg-grid .rg-mks', 'r-cell:4,5'], ['.rg-grid', 'r-all:1+r-cell:5'], ['.rg-cmodes', 'r-all:2'], ['.rg-hint', 'r-all:1'],
 ];
 addScreens(['range', 'rangeall'], { map: { range: RANGE_MAP, rangeall: ALL_MAP }, tips: TIP_DEFS });

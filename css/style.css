@@ -1647,3 +1647,85 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .ix-band, .ix-smp .rg-auto-back { white-space: nowrap; }
 .ix-smp .rg-auto-back { display: inline-flex; align-items: center; padding: 0 6px; font-size: 10.5px; }
 .ix-screen .rg-tmk { pointer-events: auto; } /* インフォメーションの見本では印も押して調べられるように */
+
+/* v1.69.0 レンジ表の画面を1つに収める（ユーザー指定。スクロールしようとして表を塗ってしまうため）
+   画面全体はスクロールしない：上に場面・ポジション・情報、真ん中に表（残りの高さと幅の小さい方の正方形）、下に「塗る・傾向・説明」の欄。広い画面は欄を右に */
+.rg-body { container: rgbody / size; overflow: hidden; }
+.rg-lay { height: 100%; box-sizing: border-box; max-width: 620px; margin: 0 auto; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+.rg-head, .rg-info, .rg-dock { flex: none; }
+.rg-head .rg-tabs { margin-top: 2px; }
+/* 表の上の情報（自動の帯・数字・%と記号の切り替え・統合の色） */
+.rg-info { display: flex; flex-direction: column; gap: 5px; }
+.rg-info:empty { display: none; }
+.rg-info .rg-auto { margin-top: 0; padding: 5px 10px; }
+.rg-info .rg-auto.is-manual, .rg-info .rg-auto.is-few { padding: 0 2px; }
+.rg-info .rg-auto.is-warn { flex-wrap: nowrap; padding: 5px 6px 5px 10px; }
+.rg-info .rg-auto.is-warn .rg-auto-t { flex: 1 1 auto; min-width: 0; flex-direction: column; align-items: flex-start; gap: 0; }
+.rg-info .rg-auto.is-warn .rg-auto-back { flex: none; height: 34px; padding: 0 12px; }
+.rg-info .rg-stat { margin: 0 2px; }
+.rg-pcl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.rg-pcl .rg-pcs { margin: 0 2px; }
+.rg-pcl .rg-legend { margin: 0; min-width: 0; }
+.rg-pcl .rg-lg { padding: 3px 10px; }
+.rg-info .rg-poslg { margin: 0 2px; }
+/* 表：残りの高さと幅の小さい方の正方形（段差・斜めは上に出る厚みの分を引く）。上に寄せる */
+.rg-stage { flex: 1 1 0; min-height: 0; container-type: size; display: flex; align-items: flex-start; justify-content: center; }
+.rg-stage > .rg-grid { --padt: 0px; flex: none; width: min(100cqw, 100cqh - var(--padt)); }
+.rg-stage > .rg-grid.rg-v-step, .rg-stage > .rg-grid.rg-v-tilt { --padt: calc(var(--n) * 2.2px + 4px); }
+/* 下の欄：タブ＋決まった高さの中身（中だけスクロール）。長押しの記録は中身の上に重ねる */
+.rg-dock { display: flex; flex-direction: column; }
+.rg-dtabs { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--surface); }
+.rg-dtab { flex: 1; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; }
+.rg-dtab.on { background: var(--text); color: var(--bg); }
+.rg-dbody { position: relative; height: 172px; margin-top: 6px; }
+.rg-dock.has-tilt .rg-dbody { height: 232px; }
+.rg-dpanel { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.rg-dpanel:not(.is-on) { display: none; }
+.rg-dpanel .rg-pens { margin-top: 0; }
+.rg-dpanel .rg-pen { height: 42px; }
+.rg-dpanel .rg-slider { margin-top: 8px; padding: 6px 12px; }
+.rg-dpanel .rg-tools { margin-top: 8px; }
+.rg-dpanel .rg-phint { margin: 10px 2px 0; font-size: 11.5px; }
+.rg-dpanel .rg-tilt { margin-top: 0; padding: 4px 12px 2px; }
+.rg-dpanel .rg-tl-head { min-height: 26px; }
+.rg-dpanel .rg-tl-reset { height: 24px; }
+.rg-dpanel .rg-tl-tick { margin-top: 0; line-height: 12px; }
+.rg-dpanel .rg-tl-row { margin: 0; height: 26px; }
+.rg-dpanel .rg-tl-row input { height: 24px; margin: 0; }
+.rg-dpanel .rg-tl-sep { margin: 2px 0; }
+.rg-dpanel .rg-view { margin: 10px 2px 0; }
+.rg-dp-help { padding: 0 2px; }
+.rg-dp-help .rg-hint { margin: 0 0 8px; }
+.rg-dbody .rg-detail { position: absolute; inset: 0; margin: 0; overflow-y: auto; overscroll-behavior: contain; z-index: 2; }
+/* 広い画面：欄を右に。タブはなくし、中身を全部縦に並べる（記録は一番上） */
+@container rgbody (min-width: 680px) {
+  .rg-lay { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "head dock" "info dock" "stage dock"; column-gap: 16px; row-gap: 6px; }
+  .rg-head { grid-area: head; } .rg-info { grid-area: info; } .rg-stage { grid-area: stage; }
+  .rg-dock { grid-area: dock; min-height: 0; }
+  .rg-dtabs { display: none; }
+  .rg-dbody, .rg-dock.has-tilt .rg-dbody { flex: 1; min-height: 0; height: auto; margin-top: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .rg-dpanel, .rg-dpanel:not(.is-on) { display: block; height: auto; overflow: visible; flex: none; }
+  .rg-dbody .rg-detail { position: static; order: -1; overflow: visible; }
+}
+/* インフォメーションの見本（htmlOnly）：高さを決めずに上から並べ、下の欄も全部出す（押して調べられるように） */
+.rg-body.rg-sample { container-type: inline-size; overflow: visible; }
+.rg-sample .rg-lay { height: auto; }
+.rg-sample .rg-stage { flex: none; container-type: normal; display: block; }
+.rg-sample .rg-stage > .rg-grid { width: auto; }
+.rg-sample .rg-dbody, .rg-sample .rg-dock.has-tilt .rg-dbody { height: auto; }
+.rg-sample .rg-dpanel, .rg-sample .rg-dpanel:not(.is-on) { display: block; height: auto; overflow: visible; margin-top: 8px; }
+.ix-smp .ix-dtabs { display: inline-flex; padding: 2px; }
+.ix-smp .ix-dtabs .rg-dtab { display: inline-flex; align-items: center; flex: none; height: 24px; padding: 0 10px; font-size: 12px; }
+/* 背の低い画面：まず下の欄を低くする（傾向は欄の中でスクロール）。もっと低いときだけ、今まで通り画面全体をスクロール（表の大きさは幅に合わせる） */
+@container rgbody (max-height: 760px) {
+  .rg-dbody, .rg-dock.has-tilt .rg-dbody { height: 150px; }
+}
+@container rgbody (max-height: 640px) {
+  .rg-lay { display: flex; flex-direction: column; height: 100%; overflow-y: auto; max-width: 620px; }
+  .rg-stage { flex: none; height: min(calc(100cqw - 20px), 600px); }
+  .rg-dtabs { display: flex; }
+  .rg-dbody, .rg-dock.has-tilt .rg-dbody { height: auto; flex: none; overflow: visible; display: block; }
+  .rg-dpanel, .rg-dpanel:not(.is-on) { height: auto; overflow: visible; }
+  .rg-dpanel:not(.is-on) { display: none; }
+  .rg-dbody .rg-detail { position: static; }
+}

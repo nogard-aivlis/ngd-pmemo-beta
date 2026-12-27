@@ -22,6 +22,8 @@ const ACT_CLASS = ['a-r', 'a-c', 'a-f']; // レイズ系・コール系・フォ
 const ACT_COLOR = ['var(--act-r)', 'var(--act-c)', 'var(--act-f)'];
 const ACT_DIM = ['var(--act-r-dim)', 'var(--act-c-dim)', 'var(--act-f-dim)']; // 前のポジションから来たアクション（暗くする）
 const HISTORY_MAX = 50;
+// 下の欄で選んでいるタブ（塗る・傾向・説明。v1.69.0〜）。アプリを開いている間は、場面・ポジション・プレイヤーが変わっても同じタブ（AI 判断）
+let dockTab = 'paint';
 // 統合の表示：平面・段差（早いポジションほど高い）・斜め（段差を斜めから見下ろす）。選んだ表示は設定に保存
 const VIEWS = [{ id: 'flat', label: '平面' }, { id: 'step', label: '段差' }, { id: 'tilt', label: '斜め' }];
 const VIEW_SCENES = new Set(['rfi', 'vsrfi']); // 切り替えがあるのはこの場面の統合だけ（ほかは常に平面）
@@ -186,15 +188,16 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
     const t = tiltOf(p, sc.id);
     const row = (k, label, v, lo, hi, step, txt, dis = false) => `<div class="rg-tl-row${dis ? ' is-auto' : ''}"><b>${label}</b><input type="range" ${dis ? 'disabled' : `data-tilt="${k}"`} min="${lo}" max="${hi}" step="${step}" value="${v}" aria-label="${label}"><small id="rg-tl-${k}">${txt}</small></div>`;
     const plain = TILT_KEYS.every((k) => !t[k]);
+    // v1.69.0〜 説明の文は下の欄の「説明」へ（傾向の欄を短くして、画面を1つに収めるため）
     return `<div class="rg-tilt">
       <div class="rg-tl-head"><span>傾向（${esc(sc.label)}・全ポジション共通）</span><button class="rg-tl-reset" data-act="tilt-reset" ${plain ? 'disabled' : ''}>全部 並 に戻す</button></div>
       <div class="rg-tl-tick"><span></span><span><i>少</i><i>並</i><i>多</i></span><span></span></div>
       ${TILT_KEYS.map((k) => row(k, TILT_LABEL[k], t[k], -TILT_MAX, TILT_MAX, TILT_STEP, tiltVal(t[k]))).join('')}
       ${row('etc', 'その他', otherTilt(t), -TILT_MAX * TILT_KEYS.length, TILT_MAX * TILT_KEYS.length, TILT_STEP, tiltVal(otherTilt(t)), true)}
       ${sc.id === 'vsrfi' ? `<div class="rg-tl-sep"></div>${row('mix', '混合', t.mix, 0, 1, MIX_STEP, mixVal(t.mix))}` : ''}
-      <p class="hint">塗る量（%）は変えずに、形だけ変えます（自動の表と%スライダー）。「その他」はどの分類にも入らないハンドで、ほかの5本と反対に自動で動きます。重なるハンド（KQs など）は、同じ向きなら一番強いものだけ効きます。${sc.id === 'vsrfi' ? '「混合」は、raise と call を両方入れるマスの量です（初めは半分）。' : ''}</p>
     </div>`;
   };
+  const tiltHint = () => (autoSc() ? `<p class="hint rg-hint">傾向：塗る量（%）は変えずに、形だけ変えます（自動の表と%スライダー）。「その他」はどの分類にも入らないハンドで、ほかの5本と反対に自動で動きます。重なるハンド（KQs など）は、同じ向きなら一番強いものだけ効きます。${sc.id === 'vsrfi' ? '「混合」は、raise と call を両方入れるマスの量です（初めは半分）。' : ''}</p>` : '');
 
   // 計測卓の数字：RFI・vsRFI の各ポジションのタブで、その席の数字だけ（全体・統合・vs3bet・iso は出さない。その席を数えていなければ出さない）
   const statsHTML = () => {
@@ -214,12 +217,50 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
     grid.style.marginTop = `${-(h - r)}px`;
   }
 
+  // ---------- 下の欄（v1.69.0〜。ユーザー指定：画面を1つに収めて、スクロールで表を塗ってしまわないように） ----------
+  // 表の下（広い画面は右）に、塗る・傾向・説明（統合は 表示・説明）をタブで切り替える欄。画面全体はスクロールしない
+  const dockTabs = () => (isAll()
+    ? [['view', '表示'], ['help', '説明']]
+    : [['paint', '塗る'], ...(autoSc() ? [['tilt', '傾向']] : []), ['help', '説明']]);
+  const curDock = () => { const ids = dockTabs().map((x) => x[0]); return ids.includes(dockTab) ? dockTab : ids[0]; };
+  const helpHTML = () => (isAll()
+    ? `<p class="hint rg-hint">統合は、${esc(sc.label)} の各ポジションの表を重ねたものです（見るだけ。直すときは各ポジションのタブで）。マスの色は、そのアクションが入っている一番早いポジションの色です。マスをタップすると、ポジションごとのアクションと記録が見られます。${hasView() ? '「表示」で、平面・段差（早いポジションほど高い）・斜めを切り替えられます（画像も今の表示で作ります）。' : ''}</p>`
+    : `<p class="hint rg-hint">ペンを選んで、マスをタップするか、なぞって塗ります。マスを長押しすると、そのハンドの記録が見られます。スライダーでは、選んだアクションを強い順の上位から5%ずつ塗れます（foldは弱い順の下位から）。同じアクションのマスをもう一度なぞると外れます。1つのマスに複数のアクションを入れると、左から ${ACTS.map(esc).join('・')} の順に塗り分けます。</p>
+      ${autoSc() ? '<p class="hint rg-hint">空の表は、計測卓で数えた回数が設定の回数（システム →「計測卓」）になると自動で塗ります（右上に「自」。今までの数字から推定したものは「推」）。自動の表に塗ると、自分で塗った表になります（自動では塗り直しません）。自分で塗った表が自動の形と大きくずれると「!」が出ます。</p>' : ''}
+      ${hasCascade(sc.id) && sc.pos[0].id !== ps ? `<p class="hint rg-hint">暗い色のマスは、前のポジションの raise・call です（${hasInh() ? '' : 'まだありません。'}表示だけで、この表には保存しません）。raise を塗るとそちらで上書き、call・fold を塗ると前のアクションと並べて表示します。</p>` : ''}
+      ${tiltHint()}`);
+  const dockHTML = () => {
+    const cur = curDock();
+    const panel = (id, body) => `<div class="rg-dpanel rg-dp-${id} ${id === cur ? 'is-on' : ''}" data-dock="${id}">${body}</div>`;
+    const body = {
+      view: () => `<div class="rg-pens rg-cmodes">${[0, 1].map((k) => `<button class="rg-pen ${ACT_CLASS[k]} ${cMode === k ? 'on' : ''}" data-act="cmode" data-v="${k}"><i></i>${ACTS[k]}</button>`).join('')}</div>
+        ${hasView() ? `<div class="rg-view"><span>表示</span><span class="rg-view-seg">${VIEWS.map((x) => `<button class="${x.id === curView() ? 'on' : ''}" data-act="view" data-v="${x.id}">${x.label}</button>`).join('')}</span></div>` : ''}`,
+      paint: () => `<div class="rg-pens">
+          ${ACTS.map((a, k) => `<button class="rg-pen ${ACT_CLASS[k]} ${pen === k ? 'on' : ''}" data-act="pen" data-v="${k}"><i></i>${esc(a)}</button>`).join('')}
+          <button class="rg-pen rg-erase ${pen === 3 ? 'on' : ''}" data-act="pen" data-v="3">消す</button>
+        </div>
+        ${sliderHTML()}
+        <div class="rg-tools">
+          <button class="btn" data-act="clear" ${cells.some((v) => v !== '0') ? '' : 'disabled'}>全部消す</button>
+          <button class="btn" data-act="undo" ${history.length ? '' : 'disabled'}>↶ ひとつ戻す</button>
+        </div>
+        <p class="hint rg-hint rg-phint">マスをタップ・なぞって塗る（同じアクションでなぞると外れる）。長押しで記録</p>`,
+      tilt: () => tiltHTML(),
+      help: () => helpHTML(),
+    };
+    return `<div class="rg-dock ${dockTabs().length > 2 ? 'has-tilt' : ''}" id="rg-dock">
+      <div class="rg-dtabs">${dockTabs().map(([id, label]) => `<button class="rg-dtab ${id === cur ? 'on' : ''}" data-act="dock" data-v="${id}">${label}</button>`).join('')}</div>
+      <div class="rg-dbody">${dockTabs().map(([id]) => panel(id, body[id]())).join('')}<div class="rg-detail" id="rg-detail" hidden></div></div>
+    </div>`;
+  };
+
   const sheet = {
     kind: 'page',
     onClose: () => { window.removeEventListener('resize', fitTilt); onClose?.(); },
     render(el, close) {
       const draw = () => {
-        const sy = el.querySelector('.page-body')?.scrollTop || 0; // 描き直してもスクロールの位置を残す（v1.68.2〜。傾向のスライダーが下にあるため）
+        // 描き直しても、下の欄（説明など）のスクロールの位置を残す
+        const sy = el.querySelector('.rg-dpanel.is-on')?.scrollTop || 0;
         el.innerHTML = `
           <header class="page-bar">
             <button class="ic" data-act="close" aria-label="閉じる">${icon.close}</button>
@@ -227,16 +268,19 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
             ${infoButtonHTML('', 'range')}
             <button class="btn btn-sm rg-save" data-act="save-img">${icon.share}<span>画像で共有</span></button>
           </header>
-          <div class="page-body scroll">
-            <div class="rg-wrap">
-              <div class="rg-scenes">${SCENES.map((s) => `<button class="rg-scene ${s.id === sc.id ? 'on' : ''}" data-act="scene" data-v="${s.id}">${esc(s.label)}</button>`).join('')}</div>
-              <div class="rg-tabs" id="rg-tabs">${tabsHTML()}</div>
-              ${autoStatusHTML()}
-              ${statsHTML()}
-              <div class="rg-pcs" id="rg-pcs">${percentsHTML()}</div>
-              ${hasView() ? `<div class="rg-view"><span>表示</span><span class="rg-view-seg">${VIEWS.map((x) => `<button class="${x.id === curView() ? 'on' : ''}" data-act="view" data-v="${x.id}">${x.label}</button>`).join('')}</span></div>` : ''}
-              ${isAll() ? `<div class="rg-poslg">${posColors(sc).map((x) => `<span><i style="background:${x.color}"></i>${esc(x.label)}</span>`).join('')}</div>` : ''}
-              ${legendHTML()}
+          <div class="page-body rg-body ${htmlOnly ? 'rg-sample' : ''}">
+            <div class="rg-lay">
+              <div class="rg-head">
+                <div class="rg-scenes">${SCENES.map((s) => `<button class="rg-scene ${s.id === sc.id ? 'on' : ''}" data-act="scene" data-v="${s.id}">${esc(s.label)}</button>`).join('')}</div>
+                <div class="rg-tabs" id="rg-tabs">${tabsHTML()}</div>
+              </div>
+              <div class="rg-info">
+                ${autoStatusHTML()}
+                ${statsHTML()}
+                <div class="rg-pcl"><div class="rg-pcs" id="rg-pcs">${percentsHTML()}</div>${legendHTML()}</div>
+                ${isAll() ? `<div class="rg-poslg">${posColors(sc).map((x) => `<span><i style="background:${x.color}"></i>${esc(x.label)}</span>`).join('')}</div>` : ''}
+              </div>
+              <div class="rg-stage ${isAll() && curView() === 'tilt' ? 'is-tilt' : ''}" id="rg-stage">
               <div class="rg-grid ${isAll() ? `rg-v-${curView()}` : ''}" id="rg-grid" ${isAll() ? `style="--n:${posColors(sc).length}"` : ''}>
                 ${(() => {
                   const list = shownMarks();
@@ -253,29 +297,12 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
                   return cells.map((_, i) => `<div class="rg-cell ${cellClass(i)}" data-i="${i}" style="background:${cellBackground(effAt(i), dimAt(i))}"><span>${handName(i)}</span>${cellMarksHTML(i, list)}</div>`).join('');
                 })()}
               </div>
-              <div class="rg-detail" id="rg-detail" hidden></div>
-              ${isAll() ? `
-              <div class="rg-pens rg-cmodes">
-                ${[0, 1].map((k) => `<button class="rg-pen ${ACT_CLASS[k]} ${cMode === k ? 'on' : ''}" data-act="cmode" data-v="${k}"><i></i>${ACTS[k]}</button>`).join('')}
               </div>
-              <p class="hint rg-hint">統合は、${esc(sc.label)} の各ポジションの表を重ねたものです（見るだけ。直すときは各ポジションのタブで）。マスの色は、そのアクションが入っている一番早いポジションの色です。マスをタップすると、ポジションごとのアクションと記録が見られます。${hasView() ? '「表示」で、平面・段差（早いポジションほど高い）・斜めを切り替えられます（画像も今の表示で作ります）。' : ''}</p>` : `
-              <div class="rg-pens">
-                ${ACTS.map((a, k) => `<button class="rg-pen ${ACT_CLASS[k]} ${pen === k ? 'on' : ''}" data-act="pen" data-v="${k}"><i></i>${esc(a)}</button>`).join('')}
-                <button class="rg-pen rg-erase ${pen === 3 ? 'on' : ''}" data-act="pen" data-v="3">消す</button>
-              </div>
-              ${sliderHTML()}
-              ${tiltHTML()}
-              <div class="rg-tools">
-                <button class="btn" data-act="clear" ${cells.some((v) => v !== '0') ? '' : 'disabled'}>全部消す</button>
-                <button class="btn" data-act="undo" ${history.length ? '' : 'disabled'}>↶ ひとつ戻す</button>
-              </div>
-              ${autoSc() ? '<p class="hint rg-hint">空の表は、計測卓で数えた回数が設定の回数（システム →「計測卓」）になると自動で塗ります（右上に「自」。今までの数字から推定したものは「推」）。自動の表に塗ると、自分で塗った表になります（自動では塗り直しません）。自分で塗った表が自動の形と大きくずれると「!」が出ます。</p>' : ''}
-              <p class="hint rg-hint">ペンを選んで、マスをタップするか、なぞって塗ります。マスを長押しすると、そのハンドの記録が見られます。スライダーでは、選んだアクションを強い順の上位から5%ずつ塗れます（foldは弱い順の下位から）。同じアクションのマスをもう一度なぞると外れます。1つのマスに複数のアクションを入れると、左から ${ACTS.map(esc).join('・')} の順に塗り分けます。</p>
-              ${hasCascade(sc.id) && sc.pos[0].id !== ps ? `<p class="hint rg-hint">暗い色のマスは、前のポジションの raise・call です（${hasInh() ? '' : 'まだありません。'}表示だけで、この表には保存しません）。raise を塗るとそちらで上書き、call・fold を塗ると前のアクションと並べて表示します。</p>` : ''}`}
+              ${dockHTML()}
             </div>
           </div>`;
         bindGrid();
-        if (sy) el.querySelector('.page-body').scrollTop = sy;
+        if (sy) { const pn = el.querySelector('.rg-dpanel.is-on'); if (pn) pn.scrollTop = sy; }
         if (!htmlOnly) fitTilt();
       };
       if (!htmlOnly) window.addEventListener('resize', fitTilt);
@@ -295,6 +322,17 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
           el.querySelector('#rg-tabs').innerHTML = tabsHTML();
           el.querySelector('#rg-autost')?.replaceWith(document.createRange().createContextualFragment(autoStatusHTML()));
         }
+      };
+      // 塗れるか：統合は塗れない。狭い画面は下の欄が「塗る」のときだけ（広い画面は欄を全部出すのでいつでも）
+      const canPaint = () => {
+        if (isAll()) return false;
+        const tabsEl = el.querySelector('.rg-dtabs');
+        return curDock() === 'paint' || !tabsEl || tabsEl.offsetParent === null;
+      };
+      const closeDetail = () => {
+        const d = el.querySelector('#rg-detail'); if (!d) return;
+        d.hidden = true; d.innerHTML = '';
+        el.querySelectorAll('.rg-cell.is-peek').forEach((c) => c.classList.remove('is-peek'));
       };
       const paintCell = (i) => {
         const c = el.querySelector(`.rg-cell[data-i="${i}"]`);
@@ -330,17 +368,13 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
           el.querySelector(`.rg-cell[data-i="${i}"]`).classList.add('is-peek');
         };
         grid.addEventListener('contextmenu', (e) => e.preventDefault());
-        if (isAll()) {
-          // 統合は見るだけ：タップ（長押しでも）で詳細
-          let downAt = -1;
-          grid.addEventListener('pointerdown', (e) => { downAt = cellAt(e.clientX, e.clientY); if (downAt >= 0) e.preventDefault(); });
-          grid.addEventListener('pointerup', (e) => { const i = cellAt(e.clientX, e.clientY); if (i >= 0 && i === downAt) showDetail(i); downAt = -1; });
-          return;
-        }
+        // 統合と、下の欄が「塗る」以外のとき（v1.69.0〜。AI 判断：傾向などを触っている間に表を塗ってしまわないように）は見るだけ：タップ（長押しでも）で詳細
+        let downAt = -1;
         grid.addEventListener('pointerdown', (e) => {
           const i = cellAt(e.clientX, e.clientY);
           if (i < 0) return;
           e.preventDefault();
+          if (!canPaint()) { downAt = i; return; }
           grid.setPointerCapture?.(e.pointerId);
           const v = Number(cells[i]);
           stroke = { first: i, seen: new Set(), changed: false, painting: false, snap: cells.join(''), mode: pen !== 3 && v & ACT_BITS[pen] ? 'remove' : 'add' };
@@ -359,8 +393,11 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
           if (stroke.changed) { pushHistory(stroke.snap); save(); refreshInfo(); }
           stroke = null;
         };
-        grid.addEventListener('pointerup', () => end(false));
-        grid.addEventListener('pointercancel', () => end(true));
+        grid.addEventListener('pointerup', (e) => {
+          if (downAt >= 0) { const i = cellAt(e.clientX, e.clientY); if (i === downAt) showDetail(i); downAt = -1; return; }
+          end(false);
+        });
+        grid.addEventListener('pointercancel', () => { downAt = -1; end(true); });
       }
 
       // 傾向のスライダー（v1.68.2〜）：動かしている間は数字と「その他」だけ、離したら保存して自動の表を塗り直す
@@ -474,6 +511,12 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
             toast('画像を保存しました');
             return;
           }
+          case 'dock': // 下の欄のタブ（描き直さずに切り替える）
+            dockTab = v;
+            el.querySelectorAll('.rg-dtab').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
+            el.querySelectorAll('.rg-dpanel').forEach((x) => x.classList.toggle('is-on', x.dataset.dock === v));
+            closeDetail(); // 記録の詳細が欄を隠していたら閉じる
+            return;
           case 'pen': pen = Number(v); break;
           case 'cmode': cMode = Number(v); break;
           case 'view':
@@ -481,11 +524,7 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
             state.settings.rangeView = v; commit();
             break;
           case 'mf': markFilter = v; break;
-          case 'detail-close': {
-            const d = el.querySelector('#rg-detail'); d.hidden = true; d.innerHTML = '';
-            el.querySelectorAll('.rg-cell.is-peek').forEach((c) => c.classList.remove('is-peek'));
-            return;
-          }
+          case 'detail-close': closeDetail(); return;
           case 'undo':
             cells = history.pop().split('');
             save();
