@@ -5,7 +5,7 @@ import { esc, fmtRatio, rateLabel, compareRate, rakeLines, dayLabel } from '../f
 import { cardHTML, comboHandHTML } from '../cards.js';
 import { icon, dealerSVG } from '../icons.js';
 import { openSheet, toast, confirmDialog, pushLayer, dropLayer } from '../ui.js';
-import { splitMarks, splitDetail, ensureTable, layout, actOf, cycleAct, nextHand, undoHand, seatName, UNDO_MAX, sit, sitAnon, leave, setAway, setButton, anonToPlayer, resize, resetTable, statRates, myLabel, isTmp, tmpCount, applyScan, raiseFlow, tableRate, setTableRate, currentHand, handSummary, myName, tableShop, setTableShop, setTableSet, isPrivTable, tableCopyText, tableStatRows, whoOf, findHand, handTargets, cardsConflict, targetLabels, setHandCards, sameWho, handPlan, fillHandAmounts, strCands, toggleStr, postSeats, statsOnly, togglePost, toggleBab } from '../track.js';
+import { splitMarks, splitDetail, ensureTable, layout, actOf, cycleAct, nextHand, undoHand, seatName, UNDO_MAX, sit, sitAnon, leave, setAway, setButton, anonToPlayer, resize, resetTable, statRates, myLabel, isTmp, tmpCount, applyScan, scanPlan, raiseFlow, tableRate, setTableRate, currentHand, handSummary, myName, tableShop, setTableShop, setTableSet, isPrivTable, tableCopyText, tableStatRows, whoOf, findHand, handTargets, cardsConflict, targetLabels, setHandCards, sameWho, handPlan, fillHandAmounts, strCands, toggleStr, postSeats, statsOnly, togglePost, toggleBab } from '../track.js';
 import { openCardPicker } from './cardPicker.js';
 import { infoButtonHTML } from './info.js';
 import { backupDue } from '../backupAlert.js';
@@ -1280,12 +1280,16 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null, 
           if (!ok) return;
           resize(t, n, t.size - 1);
         } else {
-          const others = t.seats.filter((x) => x && x.kind !== 'me' && !isTmp(t, x));
+          // v1.68.3〜 同じ人はそのまま（席が違えば移す）、名前なし「？」の席は画像の人に回数・HH を引き継ぐ（scanPlan）。入れ替わる人がいるときだけ確認する
+          const plan = scanPlan(t, seats);
+          const stay = new Set(plan.filter((x) => x?.keep != null || x?.reuse).map((x) => (x.keep != null ? x.keep : t.seats.findIndex((s) => s?.kind === 'anon' && s.aid === x.reuse))));
+          const others = t.seats.map((x, j) => (x && x.kind !== 'me' && !isTmp(t, x) && !stay.has(j) ? x : null)).filter(Boolean);
           if (others.length) {
             const lost = others.some((x) => x.kind === 'anon' && (statRates(t.anons[x.aid]?.stats).hands > 0 || t.anons[x.aid]?.hh?.length));
+            const kept = plan.filter((x) => x?.keep != null && t.seats[x.keep]?.kind !== 'anon').length;
             const ok = await confirmDialog({
               title: '卓の人を入れ替えますか？',
-              message: `今座っている${others.length}人は、スクショの内容に入れ替わります。${lost ? '登録していない名前なしの人の計測と HH は使えなくなります。' : '数えた数字はそのまま残ります。'}`,
+              message: `今座っている${others.length}人は、スクショの内容に入れ替わります。${kept ? `スクショにいる${kept}人はそのままです（席が違えば移します）。` : ''}${lost ? '登録していない名前なしの人の計測と HH は使えなくなります。' : '数えた数字はそのまま残ります。'}`,
               okText: '入れ替える', cls: 'tk-side',
             });
             if (!ok) return;

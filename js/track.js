@@ -1,6 +1,6 @@
 // 計測卓：席・ボタン・プリフロップの最初のアクションから VPIP / PFR / 3bet を数える
 // 画面は views/table.js。ここは計算と卓の操作、計測の表示用の文字・表（commit は呼ぶ側で行う）
-import { state, businessDay, findPlayer, cleanAppNames, uid, useRate, seatOk, POSITIONS, findRakeSet, shopAff, isRegAff, isPrivAff, tbSide, PRIV_DAYS_MAX } from './store.js';
+import { state, businessDay, findPlayer, cleanAppNames, normName, uid, useRate, seatOk, POSITIONS, findRakeSet, shopAff, isRegAff, isPrivAff, tbSide, PRIV_DAYS_MAX } from './store.js';
 import { esc, fmtRatio, rateLabel, groupRFI } from './format.js';
 import { hasSame } from './dedup.js';
 import { refreshAuto } from './rangeAuto.js';
@@ -609,30 +609,74 @@ export const isTmp = (t, s) => s?.kind === 'anon' && !!t.anons[s.aid]?.tmp;
 export const tmpCount = (t) => t.seats.filter((s) => isTmp(t, s)).length;
 
 /**
- * スクショから読んだ内容で卓を入れ替える（全員「仮」で座らせる。自分はアプリ上の名前などで見つかった席の候補に入る）
+ * スクショの席ごとに、今の卓の人をどうするか決める（v1.68.3〜。ユーザー指定。TODO「画像読み込みでの自動着席」）
+ * 返す plan[i]：null（空席）| { keep: j }（今 j 番に座っている同じ人をそのまま i 番へ。席が違えば移す）
+ *   | { reuse: aid }（今 i 番の名前なし「？」の回数・HH・記録を引き継いで、仮で座らせる）| { fresh: true }（新しく仮で座らせる）
+ * - 同じ人＝読んだ名前が、座っているプレイヤーの名前・アプリ上の名前と完全に一致（exact の候補）。前に読んだ仮の人・名前付きの名前なしは読んだ名前が同じ（照合の形）とき
+ * - 自分は今まで通り（候補に入るだけ。AI 判断＝ユーザーに伝えた形）
+ * - 名前なし「？」＝名前のない名前なし（読めなかった仮の人も）。その席を画像で読めなくても引き継ぐ（AI 判断）
+ */
+export function scanPlan(t, seats) {
+  const where = new Map(); // 'p:id' / 'a:aid' → 今の席
+  t.seats.forEach((s, j) => {
+    if (s?.kind === 'player') where.set(`p:${s.id}`, j);
+    else if (s?.kind === 'anon' && t.anons[s.aid]?.name) where.set(`n:${normName(t.anons[s.aid].name)}`, j);
+  });
+  const used = new Set();
+  const plan = Array(t.size).fill(null);
+  seats.forEach((st, i) => {
+    if (i >= t.size || st.empty) return;
+    // 同じ人（プレイヤー）：候補のうち、今座っている人。2つの席で同じ人を読んだら先の席だけ
+    for (const c of st.exact || []) {
+      const j = c.who.kind === 'player' ? where.get(`p:${c.who.id}`) : undefined;
+      if (j != null && !used.has(j)) { used.add(j); plan[i] = { keep: j }; return; }
+    }
+    // 前に読んだ仮の人・名前付きの名前なしと同じ名前
+    const key = !st.unread && st.text ? normName(st.text) : '';
+    const j = key ? where.get(`n:${key}`) : undefined;
+    if (j != null && !used.has(j)) { used.add(j); plan[i] = { keep: j }; return; }
+    plan[i] = { fresh: true };
+  });
+  // 名前なし「？」の席に画像の人が来たら、その名前なしの回数・HH・記録を引き継ぐ（同じ席の人が残る・移るときは除く）
+  plan.forEach((x, i) => {
+    const s = t.seats[i];
+    if (x?.fresh && !used.has(i) && s?.kind === 'anon' && t.anons[s.aid] && !t.anons[s.aid].name) { plan[i] = { reuse: s.aid }; used.add(i); }
+  });
+  return plan;
+}
+
+/**
+ * スクショから読んだ内容で卓を入れ替える（scanPlan。座っている同じ人はそのまま・移す。ほかは「仮」で座らせる。自分はアプリ上の名前などで見つかった席の候補に入る）
  * seats：[{ text, empty, unread, exact:[候補], similar:[候補] }]（席の数は t.size と同じにしてから呼ぶ）
  * 自分が見つからなかったとき：今の自分の席が空席なら自分はそのまま、人がいればその席の「似ている名前」に自分を入れる
  */
 export function applyScan(t, seats) {
   const meAt = t.seats.findIndex((s) => s?.kind === 'me');
   const meFound = seats.some((st) => st.exact?.some((c) => c.who.kind === 'me'));
-  // 前に読んだ仮の人で、まだ何も数えていない人は消す（座っていない名前なしの記録が増えないように）
-  for (const s of t.seats) {
-    const a = s?.kind === 'anon' && t.anons[s.aid];
-    if (a?.tmp && !sumStats(a.stats).h && !a.hh?.length) delete t.anons[s.aid];
-  }
+  const plan = scanPlan(t, seats);
   const out = Array(t.size).fill(null);
   seats.forEach((st, i) => {
-    if (i >= t.size || st.empty) return;
+    const x = plan[i];
+    if (!x) return;
+    if (x.keep != null) { out[i] = { ...t.seats[x.keep] }; return; }
     const similar = [...(st.similar || [])];
     if (!meFound && i === meAt) similar.push({ who: { kind: 'me' }, why: 'seat' });
+    const tmp = { text: st.text || '', unread: !!st.unread, cands: [...(st.exact || [])], similar };
+    if (x.reuse) { const a = t.anons[x.reuse]; a.name = st.text || null; a.tmp = tmp; out[i] = { kind: 'anon', aid: x.reuse }; return; }
     const aid = newAid();
-    t.anons[aid] = { stats: {}, name: st.text || null, tmp: { text: st.text || '', unread: !!st.unread, cands: [...(st.exact || [])], similar } };
+    t.anons[aid] = { stats: {}, name: st.text || null, tmp };
     out[i] = { kind: 'anon', aid };
   });
   if (!meFound && meAt >= 0 && meAt < t.size && !out[meAt]) out[meAt] = { kind: 'me' };
+  // 前に読んだ仮の人で、卓に残らず、まだ何も数えていない人は消す（座っていない名前なしの記録が増えないように）
+  const still = new Set(out.filter((s) => s?.kind === 'anon').map((s) => s.aid));
+  for (const s of t.seats) {
+    const a = s?.kind === 'anon' && !still.has(s.aid) && t.anons[s.aid];
+    if (a?.tmp && !sumStats(a.stats).h && !a.hh?.length) delete t.anons[s.aid];
+  }
   t.seats = out;
   t.acts = {}; t.amts = {}; t.resp = {}; t.cards = {};
+  t.post = []; t.bab = null; t.str = null; // 席の人が入れ替わる・移るので、そのハンドだけの印も外す（AI 判断）
   if (t.button != null && t.button >= t.size) t.button = null;
 }
 
