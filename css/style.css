@@ -1729,3 +1729,12 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
   .rg-dpanel:not(.is-on) { display: none; }
   .rg-dbody .rg-detail { position: static; }
 }
+
+/* v1.69.2 全画面で開くページ（レンジ表の一覧・レンジ表・システム・編集・HH 入力・インフォメーションなど）も上まで使う（ユーザー指定。
+   v1.69.1 までは一覧・詳細・計測卓だけで、ほかのページは上にカメラを避ける余白があった）。
+   広い画面（内側の画面）は右上のカメラを避けて、上の帯の右を 64px あける（詳細・計測卓と同じ。卓を開いて左に出すページはカメラから遠いので今まで通り） */
+.page { padding-top: 0; }
+@media (min-width: 600px) {
+  body:not(.tk-wide) .overlay-page:not(.tk-overlay) > .page > .page-bar,
+  body:not(.tk-wide) .overlay-page:not(.tk-overlay) > .page > .auto-bar { padding-right: 64px; }
+}
