@@ -2,7 +2,7 @@
 import { state, uid, commit, findPlayer, useRate, POSITIONS, SITUATIONS, seatOk, PF_ACTIONS, SIT_LABEL, PF_LABEL } from '../store.js';
 import { esc, fmtRatio, rateLabel } from '../format.js';
 import { cardHTML, sortCards, sortBoard } from '../cards.js';
-import { hhLineHTML, villainList, sortPositions, ACTION_TOKENS, NOTE_TOKENS, DIGIT_TOKENS, sanitizeAction, sanitizeNote, setKeyboard, kbdButtonHTML, tokHTML } from '../hh.js';
+import { hhLineHTML, hhDiscordText, villainList, sortPositions, ACTION_TOKENS, NOTE_TOKENS, DIGIT_TOKENS, sanitizeAction, sanitizeNote, setKeyboard, kbdButtonHTML, tokHTML } from '../hh.js';
 import { icon } from '../icons.js';
 import { openSheet, confirmDialog, toast } from '../ui.js';
 import { openCardPicker } from './cardPicker.js';
@@ -320,6 +320,7 @@ export function openHHEditor({ playerId, edit = null, only = null, three = false
       const draw = () => {
         const y = scroller.scrollTop;
         body.innerHTML = sections.map((k) => sectionHTML[k]()).join('') +
+          (edit && edit.kind === 'hh' ? `<button class="btn btn-block btn-copy" data-act="copy-discord">${icon.copy}Discord 用にコピー</button><div class="hh-dc-fallback"></div>` : '') +
           (edit && edit.kind === 'hh' ? '<button class="btn btn-block btn-copy" data-act="copy-swap">⇄ 相手側の視点で、別のプレイヤーにコピー</button>' : '') +
           (edit ? `<button class="btn btn-block btn-danger-outline" data-act="delete">この${label(edit.kind).replace('情報', '')}を削除</button>` : '');
         scroller.scrollTop = y;
@@ -464,6 +465,18 @@ export function openHHEditor({ playerId, edit = null, only = null, three = false
             d[k] = emptyOf[k](d[k].rate, k === 'coldcall' ? d.coldcall.three : undefined);
             draw();
             break;
+          case 'copy-discord': {
+            // 今の画面の内容（保存前の手直しも）を Discord 用の複数行に（v1.71.0〜。備考は入れない）
+            const text = hhDiscordText(d.hh);
+            try { await navigator.clipboard.writeText(text); toast('HH をコピーしました'); break; } catch { /* 下の欄で */ }
+            const box = body.querySelector('.hh-dc-fallback');
+            if (box) {
+              box.innerHTML = `<small class="hint">長押しで選んでコピーしてください</small><textarea class="tk-copy-text" readonly rows="5">${esc(text)}</textarea>`;
+              const ta = box.querySelector('textarea');
+              setTimeout(() => { ta.focus(); ta.select(); }, 100);
+            }
+            break;
+          }
           case 'copy-swap': {
             // 保存済みのこのHHを、相手側のポジションから見た形に入れ替えて、別のプレイヤーに追加する
             const src = JSON.parse(JSON.stringify(entry));

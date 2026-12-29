@@ -3,6 +3,7 @@
 import { esc } from './format.js';
 import { cardHTML, handHTML, sortCards } from './cards.js';
 import { POSITIONS } from './store.js';
+import { parseAction } from './hhSwap.js';
 
 /** ポジションを EP → … → BB の順に並べる。同じポジションは人数分残す（EP 同士など。v43〜） */
 export const sortPositions = (arr = []) => arr.filter((p) => POSITIONS.includes(p)).sort((a, b) => POSITIONS.indexOf(a) - POSITIONS.indexOf(b));
@@ -68,4 +69,50 @@ export function hhLineHTML(h) {
   if (h.action) parts.push(`<span class="hh-act">${actionHTML(h.action)}</span>`);
   if (h.note) parts.push(`<span class="hh-note">${esc(h.note)}</span>`);
   return `<span class="hh-line">${parts.join('')}</span>`;
+}
+
+/** Discord などに貼る文字のカード（ランク＋スート記号。ランク不明は ?） */
+const SUIT_TXT = { s: '♠\ufe0e', h: '♥\ufe0e', d: '♦\ufe0e', c: '♣\ufe0e' };
+const cardTxt = (c) => (c === '??' ? '?' : `${c[0]}${SUIT_TXT[c[1]] || ''}`);
+const cardsTxt = (cs = []) => cs.filter(Boolean).map(cardTxt).join('');
+/** 1ストリート分のアクションを、アクションごとに空白で区切る（[ ] はアクションごとに付け直す） */
+function spacedAction(str) {
+  let out = '';
+  for (const s of parseAction(str)) {
+    if (s.tok) {
+      if (out && !/[\s{(<]$/.test(out)) out += ' ';
+      out += s.hero ? `[${s.tok}]` : s.tok;
+    } else if ('{(<'.includes(s.lit)) {
+      if (out && !/\s$/.test(out)) out += ' ';
+      out += s.lit;
+    } else out += s.lit;
+  }
+  return out.trim();
+}
+/**
+ * HH を Discord 用の複数行の文字に（v1.71.0〜。ユーザー指定。備考は入れない）
+ * 例）**SRP** LJ(o A♥Q♥) vs BTN
+ *     Flop: K♥7♦2♣  x [b33] c
+ *     Turn: 9♠  x x
+ *     River: J♥  b75 c
+ */
+export function hhDiscordText(h) {
+  const sit = (h.situation || '') + (h.multiway ? 'm' : '') + (h.straddle ? 's' : '');
+  const hand = cardsTxt(sortCards(h.cards || []));
+  const inner = [h.pfAction || '', hand].filter(Boolean).join(' ');
+  const hero = (h.heroPos || (inner ? '?' : '')) + (inner ? `(${inner})` : '');
+  const vil = villainList(h);
+  const head = [sit ? `**${sit}**` : '', hero, vil.length ? `vs ${vil.join('&')}` : ''].filter(Boolean).join(' ');
+  const board = h.board || [];
+  const streets = String(h.action || '').split('-');
+  const boards = [sortCards(board.slice(0, 3)), board.slice(3, 4), board.slice(4, 5)];
+  const lines = [head];
+  ['Flop', 'Turn', 'River'].forEach((name, i) => {
+    const cs = cardsTxt(boards[i]);
+    // River のあとにまだ区切りがあれば River に続ける（ふつうはない）
+    const act = (i === 2 ? streets.slice(2).join('-') : streets[i] || '');
+    const a = act ? spacedAction(act) : '';
+    if (cs || a) lines.push(`${name}: ${[cs, a].filter(Boolean).join('  ')}`);
+  });
+  return lines.filter(Boolean).join('\n');
 }

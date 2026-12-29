@@ -1767,3 +1767,8 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .lk-q-done { display: block; margin: 10px auto 0; padding: 6px 12px; color: var(--accent); font-size: 13px; }
 /* 外見の質問を途中で閉じた人の顔のアイコン：黄色の点線（続きから開ける。HH 入力の「続き」と同じ色） */
 .tk-m-tool.is-held { border: 2px dashed var(--star); color: var(--star); }
+
+/* v1.71.0 HH の編集画面の「Discord 用にコピー」 */
+.btn-copy[data-act="copy-discord"] { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.btn-copy[data-act="copy-discord"] svg { width: 18px; height: 18px; flex: none; }
+.hh-dc-fallback:empty { display: none; }
