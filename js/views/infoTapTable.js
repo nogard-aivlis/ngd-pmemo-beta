@@ -92,7 +92,7 @@ function menuScreen(t) {
     title: 'ノガード', sub: `1番・${layout(t).labels[0] || ''}`,
     head: profileHead(s) + splitHead(t, s) + statsHead(state.players.find((p) => p.id === 'ix-sample').stats),
     rows: [{ v: 'button', label: 'ここをボタンにする' }, { v: 'post', label: 'ポストイン（BB を払って参加）' }, { v: 'str', label: 'ストラドル（UTG からここまで2人・BB の4倍）' }, { v: 'away', label: '一時離席' }, { v: 'leave', label: '離席（席を空ける）', cls: 'tk-m-danger' }],
-    onTitle: true, onEdit: true, onRange: true, onCards: true, onImage: true,
+    onTitle: true, onEdit: true, onRange: true, onCards: true, onImage: true, onLooks: true,
   })}</div>`;
 }
 
@@ -209,6 +209,7 @@ const TIP_DEFS = () => ({
   'm-tools': { no: 'M3', t: '右上のボタン', rows: [
     [ico(icon.image), '画像で保存', '名前・日時・店舗・レート・所属・タグ・特徴・分割の例・数字を画像にして共有・保存'],
     [ico(icon.range), 'レンジ表', 'レンジ表の一覧へ'],
+    [ico(icon.face), '外見', '外見がまだ空の人だけ出る。性別・年代・メガネ・髪などの質問に1つずつ答えて外見を入れる（分からなければ飛ばす。最後に目立つところ・似ている人をひと言）。途中で閉じても、次に押すと続きから（アイコンが黄色の点線。席を離れると消える）'],
     [ico(icon.pen), '編集', '編集画面へ'],
   ] },
   'm-prof': { no: 'M4', t: '所属・タグ・特徴', rows: [
@@ -259,7 +260,7 @@ const TABLE_MAP = [
 ];
 const MENU_MAP = [
   ['.tk-m-name', 'm-name:1'], ['.tk-m-sub', 'm-name:2'], ['.tk-m-cards', 'm-cards:1'],
-  ['[data-ix-act="t-image"]', 'm-tools:1'], ['[data-ix-act="t-range"]', 'm-tools:2'], ['[data-ix-act="t-edit"]', 'm-tools:3'],
+  ['[data-ix-act="t-image"]', 'm-tools:1'], ['[data-ix-act="t-range"]', 'm-tools:2'], ['[data-ix-act="t-looks"]', 'm-tools:3'], ['[data-ix-act="t-edit"]', 'm-tools:4'],
   // 小さな統合レンジ表があるときは格子のボタンが出ないので、その説明も一緒に
   ['.tk-m-rg', 'm-rg:1+m-tools:2'],
   ['.tk-m-chips', 'm-prof:1'], ['.tk-m-traits', 'm-prof:2'],

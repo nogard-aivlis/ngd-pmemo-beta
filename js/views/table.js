@@ -11,6 +11,7 @@ import { infoButtonHTML } from './info.js';
 import { backupDue } from '../backupAlert.js';
 import { seatImageBlob } from '../seatImage.js';
 import { openEditor } from './editor.js';
+import { openLooksQuiz, addWords } from './looks.js';
 import { openRangeList, rfiAllMiniHTML } from './rangeList.js';
 import { openRange } from './rangeEditor.js';
 import { ALL_POS } from '../range.js';
@@ -131,6 +132,9 @@ export function closeTable() { closeCurrent?.(); }
  * onToggle：開いた・閉じたときに呼ぶ（2画面表示の左側を1画面の動きに切り替えるため）
  * scan：開いたらすぐ読み取る画像（共有メニューから受け取ったとき）
  */
+// 外見の質問の途中の答え（プレイヤーの id → { ans, step }。v1.70.0〜。HH 入力の保留と同じく端末には保存しない＝アプリを閉じると消える。AI 判断）
+const looksHeld = new Map();
+
 // ---------- 卓から開くシート（2画面表示では右側＝卓の上に出す：.tk-side） ----------
 /**
  * 一覧から1つ選ぶシート。rows：[{ v, label, sub?, cls? } | { sep: '見出し' }]。選んだら onPick(v)
@@ -141,7 +145,7 @@ export function closeTable() { closeCurrent?.(); }
  */
 // 名前の右のカード欄の中身：? の入ったカード2枚（v1.68.0〜。押せるボタンだと分かるよう枠付き。ユーザー指定）
 export const CARDS_Q = '<span class="pc pc-empty pc-q">?</span><span class="pc pc-empty pc-q">?</span>';
-export function pickSheetHTML({ title, sub = '', head = '', hint = '', rows, onTitle = null, onEdit = null, onRange = null, onCards = null, onImage = null }) {
+export function pickSheetHTML({ title, sub = '', head = '', hint = '', rows, onTitle = null, onEdit = null, onRange = null, onCards = null, onImage = null, onLooks = null, looksHeld = false }) {
   // onTitle：名前を押すと詳細へ（v56〜。メニューは閉じない）
   const name = (onTitle ? `<button class="tk-m-name" data-act="title" aria-label="${esc(title)} の詳細を見る">${esc(title)}${icon.chevron}</button>` : esc(title))
     // 名前の右：ハンドを記録の欄（v56〜。ユーザー指定）
@@ -149,9 +153,11 @@ export function pickSheetHTML({ title, sub = '', head = '', hint = '', rows, onT
   // 右上：画像で保存（v57〜）・レンジ表・編集（v56〜。プレイヤーだけ）
   // 小さな統合レンジ表が出ているときは、それを押せばレンジ表へ行けるので格子のアイコンは出さない（v1.65.0〜。ユーザー指定）
   const range = onRange && !head.includes('data-act="t-rg-all"');
-  const tools = onEdit || range || onImage ? `<div class="tk-m-tools">
+  // 顔のアイコン（v1.70.0〜。ユーザー指定）：外見が空の人だけ、ペンの左に。押すと外見を質問で入れる
+  const tools = onEdit || range || onImage || onLooks ? `<div class="tk-m-tools">
       ${onImage ? `<button class="tk-m-tool" data-act="t-image" aria-label="画像で保存">${icon.image}</button>` : ''}
       ${range ? `<button class="tk-m-tool" data-act="t-range" aria-label="レンジ表">${icon.range}</button>` : ''}
+      ${onLooks ? `<button class="tk-m-tool ${looksHeld ? 'is-held' : ''}" data-act="t-looks" aria-label="外見を質問で入れる">${icon.face}</button>` : ''}
       ${onEdit ? `<button class="tk-m-tool" data-act="t-edit" aria-label="編集">${icon.pen}</button>` : ''}</div>` : '';
   return `
     <div class="sheet-grip"></div>
@@ -166,17 +172,20 @@ export function pickSheetHTML({ title, sub = '', head = '', hint = '', rows, onT
     <button class="btn btn-block" data-act="close">やめる</button>`;
 }
 
-function pickSheet({ title, sub = '', head = '', hint = '', rows, onPick, onTitle = null, onEdit = null, onRange = null, onRangeAll = null, onCards = null, onImage = null, onTbView = null }) {
+function pickSheet({ title, sub = '', head = '', hint = '', rows, onPick, onTitle = null, onEdit = null, onRange = null, onRangeAll = null, onCards = null, onImage = null, onTbView = null, onLooks = null, looksHeld = false }) {
   openSheet({
     cls: 'tk-side',
     render(el, close) {
-      el.innerHTML = pickSheetHTML({ title, sub, head, hint, rows, onTitle, onEdit, onRange, onCards, onImage });
+      el.innerHTML = pickSheetHTML({ title, sub, head, hint, rows, onTitle, onEdit, onRange, onCards, onImage, onLooks, looksHeld });
       el.addEventListener('click', (e) => {
         if (e.target.closest('[data-act="close"]')) { close(); return; }
         if (e.target.closest('[data-act="title"]')) { onTitle?.(); return; }
         if (e.target.closest('[data-act="t-range"]')) { onRange?.(); return; }
         if (e.target.closest('[data-act="t-rg-all"]')) { onRangeAll?.(); return; } // 小さな統合レンジ表（メニューは開いたまま）
         if (e.target.closest('[data-act="t-image"]')) { onImage?.(); return; } // メニューは開いたまま
+        // 外見を質問で入れる（メニューは開いたまま。入れたら顔のアイコンを消す。途中で閉じたら黄色の点線＝続きがある）
+        const lk = e.target.closest('[data-act="t-looks"]');
+        if (lk) { onLooks?.(lk); return; }
         if (e.target.closest('[data-act="t-cards"]')) { close(); onCards?.(); return; }
         // 分割の例の 3bet の「倍率｜額」（v1.68.0〜。メニューは開いたまま、分割の例だけ描き直す）
         const tv = e.target.closest('[data-act="tbview"]');
@@ -827,6 +836,8 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null, 
       };
       const draw = () => {
         const t = ensureTable();
+        // 外見の質問の続き：席にいなくなった人（離席・リセット・スクショの反映・付け替え・日付が変わったなど）の分は消す（一時離席は席にいるので残す）
+        for (const id of looksHeld.keys()) if (!t.seats.some((x) => x?.kind === 'player' && x.id === id)) looksHeld.delete(id);
         const L = layout(t);
         const rate = tableRate(t);
         const needs = pillNeeds(t, L);
@@ -1037,6 +1048,25 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null, 
           onRangeAll: s.kind === 'player' && findPlayer(s.id) ? () => openRange({ playerId: s.id, scene: 'rfi', pos: ALL_POS }) : null,
           // 右上の画像のアイコン：このメニューの情報を画像にして共有メニューへ（v57〜。ユーザー指定）
           onImage: s.kind === 'player' && findPlayer(s.id) ? () => shareSeatImage(t, s) : null,
+          // ペンの左の顔のアイコン：外見がまだ空のプレイヤーだけ。質問に答えて外見を入れる（v1.70.0〜。ユーザー指定）
+          // 途中で閉じたら答えを覚えておき、次に押すと続きから（v1.70.0〜。ユーザー指定。席を離れたら消す＝draw の looksHeld の掃除。一時離席では消さない）
+          onLooks: s.kind === 'player' && findPlayer(s.id) && !findPlayer(s.id).appearance?.trim() ? (btn) => openLooksQuiz({
+            cls: 'tk-side',
+            resume: looksHeld.get(s.id),
+            onPause: (st) => { if (st) looksHeld.set(s.id, st); else looksHeld.delete(s.id); btn.classList.toggle('is-held', !!st); },
+            onDone: (words) => {
+              looksHeld.delete(s.id);
+              const p = findPlayer(s.id);
+              if (!p) return;
+              const now = Date.now();
+              p.appearance = addWords(p.appearance?.trim() ? p.appearance : '', words);
+              p.appearanceAt = now; p.updatedAt = now;
+              commit();
+              btn.remove();
+              toast('外見を入れました');
+            },
+          }) : null,
+          looksHeld: s.kind === 'player' && looksHeld.has(s.id),
           // 名前の右のカード欄：ハンドを選んで、そのハンドで自動で作った記録にハンドを入れる（v56〜。プレイヤーと名前なし）
           onCards: s.kind === 'player' || s.kind === 'anon' ? () => recordHand(i) : null,
           // 分割の例の 3bet の「倍率｜額」（v1.68.0〜。プレイヤーごとに保存。更新日時は変えない）

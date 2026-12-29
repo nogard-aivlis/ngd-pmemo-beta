@@ -1738,3 +1738,32 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
   body:not(.tk-wide) .overlay-page:not(.tk-overlay) > .page > .page-bar,
   body:not(.tk-wide) .overlay-page:not(.tk-overlay) > .page > .auto-bar { padding-right: 64px; }
 }
+
+/* v1.70.0 外見を質問に答えて入れる（looks.js の openLooksQuiz。ユーザーが案A＝1問ずつを選択）。
+   編集画面の外見の下のボタン（.lk-quiz-open）と、計測卓の席のメニューの顔のアイコンから開く */
+.lk-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.lk-quiz-open { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: none; font-size: .85rem; font-weight: 700; }
+.lk-wrap > .lk-quiz-open { margin-bottom: 10px; }
+.lk-q-head { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; }
+.lk-q-back { padding: 6px 10px; border-radius: 8px; color: var(--muted); font-size: 13px; }
+.lk-q-back:disabled { opacity: .3; }
+.lk-q-no { flex: 1; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lk-q-close { width: 36px; height: 36px; border-radius: 50%; color: var(--muted); font-size: 16px; }
+.lk-q-dots { display: flex; gap: 4px; margin: 0 0 12px; }
+.lk-q-dots i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface2); }
+.lk-q-dots i.on { background: var(--accent); }
+.lk-q-q { margin: 0 0 14px; font-size: 19px; font-weight: 800; }
+.lk-q-opts { display: grid; gap: 8px; }
+.lk-q-opt { min-height: 54px; padding: 8px 4px; border-radius: 12px; background: var(--surface2); border: 1px solid #5a6678; font-size: 16px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.lk-q-opt small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.lk-q-opt.on { background: var(--accent); border-color: var(--accent); color: #08201d; }
+.lk-q-opt.on small { color: #08201d; }
+.lk-q-skip { display: block; width: 100%; margin-top: 10px; padding: 11px; border-radius: 12px; border: 1px dashed #5a6678; color: var(--muted); font-size: 14px; }
+.lk-q-next, .lk-q-save { margin-top: 12px; }
+.lk-q-f { display: block; margin-bottom: 10px; }
+.lk-q-f span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.lk-q-res { margin-top: 14px; background: var(--surface2); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.lk-q-res small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.lk-q-done { display: block; margin: 10px auto 0; padding: 6px 12px; color: var(--accent); font-size: 13px; }
+/* 外見の質問を途中で閉じた人の顔のアイコン：黄色の点線（続きから開ける。HH 入力の「続き」と同じ色） */
+.tk-m-tool.is-held { border: 2px dashed var(--star); color: var(--star); }
