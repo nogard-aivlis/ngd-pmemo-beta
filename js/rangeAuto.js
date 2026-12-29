@@ -6,7 +6,8 @@
 // ・vsRFI は上から raise だけ・raise と call の混合・call だけ。混合のマスは半分ずつ数える（actionPercents と同じ）
 //   raise だけ R・混合 M・call だけ C：R + M/2 = 3bet%、C + M/2 = cc%、M = 2 × 3bet% × 混合の量（cc が足りなければ M を減らす）
 import { CELLS, combos, cellOrder, rangeKey, effectiveCells } from './range.js';
-import { state, TILT_KEYS, MIX_DEF, tiltOf, autoMin, addLoadHook } from './store.js';
+import { state, TILT_KEYS, TILT_MAX, TILT_STEP, MIX_DEF, tiltOf, autoMin, addLoadHook } from './store.js';
+import { rangeMarks } from './rangeData.js';
 
 const TOTAL = 1326;
 /** 場面ごとのポジション（自動で塗る表） */
@@ -225,6 +226,79 @@ export function drift(own, bands, tilt) {
     if (n && bad >= n * DRIFT_RATE) big = true;
   }
   return { big, parts };
+}
+
+// ---------- 見たハンドから傾向を推測（v1.71.0〜。ユーザー指定。TODO「見たハンドにより、傾向を自動推測」） ----------
+// 記録に入っているハンド（RFI・cc・3bet・HH。レンジ表に重ねる記録と同じ rangeMarks）が、自動の表の範囲から外れる数が一番少なくなる傾向を探す。
+// スライダーを勝手に動かさず、推測した値を薄い丸で出すだけ（合わせるかどうかは使う人が決める。ユーザー指定）
+// ・範囲：RFI の raise は raise の帯の中、リンプは raise＋リンプの帯の中。vsRFI の 3bet は raise だけ＋混合、call は3つの帯の中（強すぎる側は外れにしない）
+// ・自動の割合が出るポジション（autoRates の mode がある）の記録だけ使う。範囲が 0% の記録は使わない（どの傾向でも外れる）
+// ・外れ方は、範囲の端からの距離 d（%）で d ÷ (d + GUESS_D)（少し外れただけなら小さく、大きく外れても1つ分まで。1個目から少しずつ動くように）
+// ・傾向を動かす重さ（1目盛りごとに GUESS_UP・GUESS_DOWN）と比べて一番よい値。少なめにするのは「その他」を優先（ユーザー指定）＝
+//   5本を少なめに動かすのは多めの4倍の重さ（多めにすると「その他」が自動で少なめになる）。AI 判断
+// ・見たハンドが少ないうちは少しずつ効かせる（ユーザー指定：1個目から）：一番合う値に n ÷ (n + GUESS_K) を掛けて目盛りに丸める。AI 判断
+const GUESS_UP = 0.1, GUESS_DOWN = 0.4, GUESS_K = 5, GUESS_D = 15;
+const guessCache = new Map();
+/** 推測に使う見たハンド [{ pos, cell, limit（%） }] */
+export function guessHands(player, scene) {
+  const out = [];
+  if (!isAutoScene(scene) || !player) return out;
+  const tilt = tiltOf(player, scene);
+  for (const pos of AUTO_POS[scene]) {
+    const rates = autoRates(player.stats, scene, pos);
+    if (!rates?.mode) continue;
+    const b = autoBands(scene, rates, tilt).map((x) => Math.max(0, x.pct));
+    const lim = scene === 'rfi' ? [b[0], b[0] + b[1]] : [b[0] + b[1], b[0] + b[1] + b[2]];
+    for (const m of rangeMarks(player, scene, pos)) {
+      const limit = lim[m.act];
+      if (limit > 0) out.push({ pos, cell: m.cell, limit });
+    }
+  }
+  return out;
+}
+/**
+ * 推測した傾向 → { n（使った見たハンドの数）, tilt: { ax, pp, s, bw, cn }（少しずつ効かせた値。見たハンドがなければ null）, full（一番合う値）, miss（full で外れる数）, miss0（並のときの外れる数） }
+ * 並（すべて 0）から1本ずつ、-2〜2 の目盛りで一番よい値に動かすのを、変わらなくなるまで繰り返す
+ */
+export function guessTilt(player, scene) {
+  const hands = guessHands(player, scene);
+  const n = hands.length;
+  if (!n) return { n, tilt: null };
+  const key = `${scene}|${hands.map((h) => `${h.cell}:${h.limit.toFixed(3)}`).join(',')}`;
+  if (guessCache.has(key)) return guessCache.get(key);
+  const missOf = (t) => {
+    const mid = midPositions(tiltOrder(t));
+    let miss = 0, loss = 0;
+    for (const h of hands) { const d = mid[h.cell] - h.limit; if (d > 1e-9) { miss++; loss += d / (d + GUESS_D); } }
+    return { miss, loss };
+  };
+  const cost = (t) => { const m = missOf(t); return m.loss + TILT_KEYS.reduce((a, k) => a + (t[k] > 0 ? t[k] * GUESS_UP : -t[k] * GUESS_DOWN), 0); };
+  const steps = [];
+  for (let v = -TILT_MAX; v <= TILT_MAX + 1e-9; v += TILT_STEP) steps.push(Math.round(v / TILT_STEP) * TILT_STEP);
+  const t = Object.fromEntries(TILT_KEYS.map((k) => [k, 0]));
+  let best = cost(t);
+  for (let round = 0; round < 8; round++) {
+    let moved = false;
+    for (const k of TILT_KEYS) {
+      const keep = t[k];
+      let bv = keep;
+      for (const v of steps) {
+        if (v === keep) continue;
+        t[k] = v;
+        const c = cost(t);
+        if (c < best - 1e-9) { best = c; bv = v; }
+      }
+      t[k] = bv;
+      if (bv !== keep) moved = true;
+    }
+    if (!moved) break;
+  }
+  const w = n / (n + GUESS_K);
+  const soft = Object.fromEntries(TILT_KEYS.map((k) => [k, Math.round((t[k] * w) / TILT_STEP) * TILT_STEP || 0]));
+  const res = { n, tilt: soft, full: { ...t }, miss: missOf(t).miss, miss0: missOf(Object.fromEntries(TILT_KEYS.map((k) => [k, 0]))).miss };
+  if (guessCache.size > 200) guessCache.clear();
+  guessCache.set(key, res);
+  return res;
 }
 
 // ---------- 塗り直し（v1.68.2〜。ユーザー指定：数字が変わったときに塗り直して保存する） ----------

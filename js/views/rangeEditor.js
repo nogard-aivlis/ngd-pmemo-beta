@@ -7,7 +7,7 @@ import { openSheet, confirmDialog, toast } from '../ui.js';
 import { rangeImageBlob } from '../rangeImage.js';
 import { rangeMarks, markLegend, symbolSVG } from '../rangeData.js';
 import { ACTS, SCENES, sceneOf, rangeKey, handName, getCells, saveCells, actionPercents, ACT_BITS, CELLS, combos, topCells, ALL_POS, posColors, combinedCells, LIGHT_POS_COLORS, inheritedCells, mergeCell, hasCascade, effectiveCells } from '../range.js';
-import { isAutoScene, tableStatus, tableMark, backToAuto, refreshAuto, topCellsTilt, otherTilt } from '../rangeAuto.js';
+import { isAutoScene, tableStatus, tableMark, backToAuto, refreshAuto, topCellsTilt, otherTilt, guessTilt } from '../rangeAuto.js';
 import { infoButtonHTML } from './info.js';
 import { statRates, statText } from '../track.js';
 
@@ -186,7 +186,11 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
   const tiltHTML = () => {
     if (!autoSc()) return '';
     const t = tiltOf(p, sc.id);
-    const row = (k, label, v, lo, hi, step, txt, dis = false) => `<div class="rg-tl-row${dis ? ' is-auto' : ''}"><b>${label}</b><input type="range" ${dis ? 'disabled' : `data-tilt="${k}"`} min="${lo}" max="${hi}" step="${step}" value="${v}" aria-label="${label}"><small id="rg-tl-${k}">${txt}</small></div>`;
+    // v1.71.0〜 見たハンドから推測した値を薄い丸で（スライダーは動かさない。ユーザー指定）
+    const g = guessTilt(p, sc.id);
+    const gv = g.tilt ? { ...g.tilt, etc: otherTilt(g.tilt) } : {};
+    const mark = (k, lo, hi) => (gv[k] == null ? '' : `<i class="rg-tl-guess" style="--g:${(gv[k] - lo) / (hi - lo)}" data-guess="${k}" title="推測 ${tiltVal(gv[k])}"></i>`);
+    const row = (k, label, v, lo, hi, step, txt, dis = false) => `<div class="rg-tl-row${dis ? ' is-auto' : ''}"><b>${label}</b><span class="rg-tl-track">${mark(k, lo, hi)}<input type="range" ${dis ? 'disabled' : `data-tilt="${k}"`} min="${lo}" max="${hi}" step="${step}" value="${v}" aria-label="${label}"></span><small id="rg-tl-${k}">${txt}</small></div>`;
     const plain = TILT_KEYS.every((k) => !t[k]);
     // v1.69.0〜 説明の文は下の欄の「説明」へ（傾向の欄を短くして、画面を1つに収めるため）
     return `<div class="rg-tilt">
@@ -197,7 +201,7 @@ export function openRange({ playerId, scene = 'rfi', pos = null, onClose = null,
       ${sc.id === 'vsrfi' ? `<div class="rg-tl-sep"></div>${row('mix', '混合', t.mix, 0, 1, MIX_STEP, mixVal(t.mix))}` : ''}
     </div>`;
   };
-  const tiltHint = () => (autoSc() ? `<p class="hint rg-hint">傾向スライダー：塗る量（%）は変えずに、形だけ変えます。「その他」はどの分類にも入らないハンドで、ほかの5本と反対に自動で動きます。傾向が重複するハンド（KQs など）は、一番強い傾向が反映されます。${sc.id === 'vsrfi' ? '「混合」は、raise と call を両方入れるマスの量です（初めは半分）。' : ''}</p>` : '');
+  const tiltHint = () => (autoSc() ? `<p class="hint rg-hint">傾向スライダー：塗る量（%）は変えずに、形だけ変えます。「その他」はどの分類にも入らないハンドで、ほかの5本と反対に自動で動きます。傾向が重複するハンド（KQs など）は、一番強い傾向が反映されます。点線の薄い丸は、見たハンド（RFI・cc・3bet・HH の記録のハンド）が自動の表から外れるのが一番少なくなる傾向の推測です（見たハンドが少ないうちは少しだけ。少なめは主に「その他」で。スライダーは動かしません。合わせるかはお好みで）。${sc.id === 'vsrfi' ? '「混合」は、raise と call を両方入れるマスの量です（初めは半分）。' : ''}</p>` : '');
 
   // 計測卓の数字：RFI・vsRFI の各ポジションのタブで、その席の数字だけ（全体・統合・vs3bet・iso は出さない。その席を数えていなければ出さない）
   const statsHTML = () => {

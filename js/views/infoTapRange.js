@@ -133,6 +133,7 @@ const TIP_DEFS = () => {
       [null, 'その他', 'どの分類にも入らないハンド。ほかの5本と反対に自動で動く'],
       [null, '混合', 'vsRFI だけ。raise と call を両方入れるマスの量（初めは半分）'],
       ['<span class="rg-tl-reset">全部 並 に戻す</span>', '全部 並 に戻す', '5本を「並」に戻す（混合はそのまま）'],
+      ['<i class="rg-tl-gi"></i>', '推測（点線の薄い丸）', '見たハンド（RFI・cc・3bet・HH の記録のハンド）が自動の表から外れるのが一番少なくなる傾向を推測して、スライダーの上に薄い丸で出す。見たハンドが少ないうちは少しだけ動かし、見るほど大きく。少なめにするのは主に「その他」。スライダーは動かさないので、合わせるかはお好みで'],
     ] },
     'r-dock': { no: 'R15', t: '下の欄', rows: [
       [dtabs(['傾向', '塗る', '説明']), '下の欄', '表の下（広い画面は右）。タブで「傾向」（RFI・vsRFI）・「塗る」（ペン・% スライダー・全部消す・ひとつ戻す）・「説明」を切り替える。開いたときは「傾向」。画面はスクロールしない。表を塗れるのは「塗る」のときだけ（ほかのタブでは、マスを押すと記録を見る）'],
@@ -170,12 +171,12 @@ const RANGE_MAP = [...BASE,
   // 表の上の帯と傾向のスライダー（v1.68.2〜）
   ['.rg-auto-back', 'r-auto:3'],
   ['.rg-auto', by(['r-auto:1,4', 'r-auto:2,3'], (el) => (el.classList.contains('is-warn') || el.classList.contains('is-manual') ? 'r-auto:2,3' : 'r-auto:1,4'))],
-  ['.rg-tl-reset', 'r-tilt:4'], ['.rg-tl-row.is-auto', 'r-tilt:2'], ['.rg-tl-row', 'r-tilt:1,3'], ['.rg-tilt', 'r-tilt:1,2,3'],
+  ['.rg-tl-reset', 'r-tilt:4'], ['.rg-tl-row.is-auto', 'r-tilt:2,5'], ['.rg-tl-row', 'r-tilt:1,3,5'], ['.rg-tilt', 'r-tilt:1,2,3,5'],
   ['.rg-dtabs', 'r-dock:1'], // 下の欄のタブ（v1.69.0〜）
   ['.rg-tools [data-ix-act="undo"]', 'r-tools:1'], ['.rg-tools [data-ix-act="clear"]', 'r-tools:2'],
-  ['.rg-hint', by(['r-cell:5', 'r-cell:3', 'r-auto:1,2', 'r-tilt:1,2', 'r-pens:1+r-slider:1,3'], (el) => {
+  ['.rg-hint', by(['r-cell:5', 'r-cell:3', 'r-auto:1,2', 'r-tilt:1,2,5', 'r-pens:1+r-slider:1,3'], (el) => {
     const t = el.textContent;
-    return t.startsWith('マスを長押し') ? 'r-cell:5' : t.includes('暗い色') ? 'r-cell:3' : t.includes('自動で塗ります') ? 'r-auto:1,2' : t.startsWith('傾向スライダー') ? 'r-tilt:1,2' : 'r-pens:1+r-slider:1,3';
+    return t.startsWith('マスを長押し') ? 'r-cell:5' : t.includes('暗い色') ? 'r-cell:3' : t.includes('自動で塗ります') ? 'r-auto:1,2' : t.startsWith('傾向スライダー') ? 'r-tilt:1,2,5' : 'r-pens:1+r-slider:1,3';
   })],
 ];
 const ALL_MAP = [...BASE,

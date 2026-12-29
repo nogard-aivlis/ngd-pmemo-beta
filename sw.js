@@ -142,4 +142,4 @@ self.addEventListener('notificationclick', (e) => {
   );
 });
 
-// テスト用の配信：12/29 23:56
+// テスト用の配信：12/30 00:42

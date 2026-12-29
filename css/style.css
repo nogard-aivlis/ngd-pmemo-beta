@@ -1772,3 +1772,10 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .btn-copy[data-act="copy-discord"] { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .btn-copy[data-act="copy-discord"] svg { width: 18px; height: 18px; flex: none; }
 .hh-dc-fallback:empty { display: none; }
+
+/* v1.71.0 傾向：見たハンドから推測した値の薄い丸（スライダーのつまみと同じ位置の計算。つまみの幅 16px） */
+.rg-tl-track { position: relative; display: block; }
+.rg-tl-track input { position: relative; z-index: 1; display: block; }
+.rg-tl-guess { position: absolute; top: 50%; left: calc(8px + (100% - 16px) * var(--g)); width: 16px; height: 16px; margin: -8px 0 0 -8px; box-sizing: border-box; border-radius: 50%; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 25%, transparent); opacity: .7; pointer-events: none; z-index: 2; }
+.rg-tl-row.is-auto .rg-tl-guess { opacity: 1; }
+.rg-tl-gi { display: inline-block; width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 25%, transparent); opacity: .7; flex: none; }
