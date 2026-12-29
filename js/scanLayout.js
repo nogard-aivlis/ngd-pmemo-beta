@@ -5,7 +5,7 @@ import { state, normName } from './store.js';
 import { readLine, readDigits, prepCrop } from './ocr.js';
 
 /**
- * felt：フェルトの色、seats：1番から順に { x, y（名札の中心）, w, h（名札の大きさ）, cx, cy, r（席の丸。空席の番号を読む） }
+ * felt：フェルトの色（felts：色が複数あるとき。どれか1つの色の卓を探す）、seats：1番から順に { x, y（名札の中心）, w, h（名札の大きさ）, cx, cy, r（席の丸。空席の番号を読む） }
  * empty：空席の見分け方（'label'＝名札に「空席」と出る、'number'＝丸の中に席の番号が出る）
  */
 // waitinglist：1番が左下で時計回り（ディーラーは下の真ん中）。空席は丸の中に席の番号（名札なし）
@@ -17,16 +17,18 @@ const WL10 = [[0.242, 0.763, 0.242, 0.645], [-0.014, 0.538, -0.014, 0.423], [-0.
 // bg は、どちらの卓でも席がない場所（背景の色を取る）
 const WL_BG = [[0.12, -0.16], [0.88, -0.16]];
 // PokerSatellite：1番が右上で時計回り（ディーラーは上の真ん中）。空席は名札に「空席」
+// waitinglist の卓の色（v1.71.0〜 店舗によって違う：緑＝今まで、青＝GIGO 新宿。卓の形・席の位置は同じ）
+const WL_FELTS = [[48, 105, 45], [56, 84, 189]];
 const PS_NAME = [[0.7802, 0.0704], [0.99, 0.2414], [0.99, 0.5115], [0.7802, 0.6839], [0.5, 0.694], [0.2198, 0.6839], [0.01, 0.5115], [0.01, 0.2414], [0.2198, 0.0704]];
 export const PROFILES = [
   {
-    id: 'wl', label: 'waitinglist', felt: [48, 105, 45], ratio: 0.586, empty: 'number',
+    id: 'wl', label: 'waitinglist', felt: WL_FELTS[0], felts: WL_FELTS, ratio: 0.586, empty: 'number',
     // 丸の中心は名札の 0.1108 上
     seats: WL_NAME.map(([x, y]) => ({ x, y, w: 0.3, h: 0.069, cx: x, cy: y - 0.1108, r: 0.05 })),
     probe: [[0.5, -0.119]], bg: WL_BG,
   },
   {
-    id: 'wl10', label: 'waitinglist', felt: [48, 105, 45], ratio: 0.585, empty: 'number',
+    id: 'wl10', label: 'waitinglist', felt: WL_FELTS[0], felts: WL_FELTS, ratio: 0.585, empty: 'number',
     seats: WL10.map(([x, y, cx, cy]) => ({ x, y, w: 0.3, h: 0.069, cx, cy, r: 0.05 })),
     probe: [[0.295, -0.116], [0.705, -0.116]], bg: WL_BG,
   },
@@ -130,24 +132,26 @@ export function detectTable(img) {
   const sm = sample(img);
   const hits = [];
   for (const profile of PROFILES) {
-    const felt = findFelt(sm, profile.felt);
-    if (!felt) continue;
-    // 縦横の比がそのアプリの卓と大きく違うものは別物
-    const ratio = felt.height / felt.width;
-    if (Math.abs(ratio - profile.ratio) > profile.ratio * 0.35) continue;
-    hits.push({ profile, felt });
+    for (const color of profile.felts || [profile.felt]) {
+      const felt = findFelt(sm, color);
+      if (!felt) continue;
+      // 縦横の比がそのアプリの卓と大きく違うものは別物
+      const ratio = felt.height / felt.width;
+      if (Math.abs(ratio - profile.ratio) > profile.ratio * 0.35) continue;
+      hits.push({ profile, felt, color });
+    }
   }
   if (!hits.length) return null;
   // 一番大きく写っている卓の色のアプリ。同じ色の卓（9人と10人）が複数あれば、席の丸の場所で選ぶ
   hits.sort((a, b) => b.felt.width - a.felt.width);
-  const same = hits.filter((h) => h.profile.felt.join() === hits[0].profile.felt.join());
-  if (same.length === 1) return same[0];
+  const same = hits.filter((h) => h.color.join() === hits[0].color.join());
+  if (same.length === 1) return { profile: same[0].profile, felt: same[0].felt };
   let best = same[0], bestScore = -1;
   for (const h of same) {
     const sc = h.profile.probe ? probeScore(sm, h.profile, h.felt) : 0;
     if (sc > bestScore) { best = h; bestScore = sc; }
   }
-  return best;
+  return { profile: best.profile, felt: best.felt };
 }
 
 /** 席の名札・丸の位置（元の画像の画素） */
