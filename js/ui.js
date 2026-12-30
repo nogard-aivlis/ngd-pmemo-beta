@@ -142,8 +142,11 @@ export function confirmDialog({ title, message = '', okText = 'OK', cancelText =
 }
 
 let toastTimer;
-/** 短いメッセージ。at={x,y} を渡すとその位置（画面上の座標が中心）に出す */
-export function toast(msg, { at = null } = {}) {
+/**
+ * 短いメッセージ。at={x,y} を渡すとその位置（画面上の座標が中心）に出す
+ * action={label, run}：右に押せる文字を付けて、5秒出す（「元に戻す」。v1.71.0〜）
+ */
+export function toast(msg, { at = null, action = null } = {}) {
   let t = document.getElementById('toast');
   if (!t) {
     t = document.createElement('div');
@@ -154,9 +157,16 @@ export function toast(msg, { at = null } = {}) {
   t.style.top = at ? `${at.y - 18}px` : '';
   t.style.bottom = at ? 'auto' : '';
   t.textContent = msg;
+  t.classList.toggle('has-act', !!action);
+  if (action) {
+    const b = document.createElement('button');
+    b.textContent = action.label;
+    b.addEventListener('click', () => { t.classList.remove('show'); action.run(); }, { once: true });
+    t.appendChild(b);
+  }
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+  toastTimer = setTimeout(() => t.classList.remove('show'), action ? 5000 : 2000);
 }
 
 /** 1行入力のダイアログ。キャンセル時は null */

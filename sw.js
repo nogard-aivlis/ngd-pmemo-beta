@@ -42,6 +42,7 @@ const FILES = [
   'js/backup.js',
   'js/backupAlert.js',
   'js/numpad.js',
+  'js/money.js',
   'js/range.js',
   'js/rangeData.js',
   'js/rangeAuto.js',
@@ -62,6 +63,7 @@ const FILES = [
   'js/views/looks.js',
   'js/views/hhAuto.js',
   'js/views/table.js',
+  'js/views/money.js',
   'js/views/rakeSets.js',
   'js/ocr.js',
   'js/views/appNames.js',
@@ -142,4 +144,4 @@ self.addEventListener('notificationclick', (e) => {
   );
 });
 
-// テスト用の配信：12/30 00:42
+// テスト用の配信：12/30 10:54

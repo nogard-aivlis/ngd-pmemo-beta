@@ -4,6 +4,7 @@ import { state, businessDay, findPlayer, cleanAppNames, normName, uid, useRate, 
 import { esc, fmtRatio, rateLabel, groupRFI } from './format.js';
 import { hasSame } from './dedup.js';
 import { refreshAuto } from './rangeAuto.js';
+import { noteHand, unnoteHand } from './money.js';
 
 export const UNDO_MAX = 5;
 // 計測を保存するポジション（STR＝ストラドル。全体の数字には入るが、レンジ表の席別には入らない）
@@ -47,6 +48,8 @@ const BACK_POS = ['CO', 'HJ', 'LJ', 'MP'];
    hands:    今日数えたハンド数
    shop:     { affId, setId } | null（プレイ中の店舗＝所属（REG 以外）と、選んだ組＝state.rakeSets の id。setId が null ならレーキ未設定。v52〜）
              営業日が変わると消える（作り直すため）。リセットでは残す
+   moPre:    [時刻]（収支を始めていないのに「次へ」で数えたハンドの時刻。始めるように促す・始めたときにハンド数に入れる。v1.71.0〜 js/money.js）
+             undo の mo は、収支のハンド数に数えた時刻（「戻る」で引く）
    shopAdded:[playerId]（店舗の所属を卓が自動で足したプレイヤー。店舗を変えた・外したとき、座っている人からはこの所属だけ外す。v52〜）
  }
 */
@@ -461,7 +464,8 @@ export function nextHand(t) {
     list.push({ id, ...item, at: now });
     recs.push({ who, kind: r.kind, id });
   }
-  t.undo.push({ button: t.button, oneBig: t.oneBig, straddle: utgStraddle(L), str: t.str ?? null, acts: { ...t.acts }, rows,
+  const mo = priv ? null : noteHand(t, now); // 収支メモのハンド数（v1.71.0〜。プライベート卓は数えない）
+  t.undo.push({ ...(mo ? { mo } : {}), button: t.button, oneBig: t.oneBig, straddle: utgStraddle(L), str: t.str ?? null, acts: { ...t.acts }, rows,
     amts: { ...(t.amts || {}) }, resp: { ...(t.resp || {}) }, board: [...(t.board || [])], rate: tableRate(t), recs,
     cards: { ...(t.cards || {}) }, hid: t.hid || uid('k'), ...(priv ? { priv } : {}),
     post: [...(t.post || [])], bab: t.bab ?? null, ...(so ? { sp: true } : {}) });
@@ -480,6 +484,7 @@ export function undoHand(t) {
   for (const r of u.rows) { const st = statsOf(t, r.who); if (st) addStats(st, r.pos, r.d, -1); }
   for (const r of u.rows) if (r.who?.kind === 'player') refreshAuto(findPlayer(r.who.id)); // レンジ表の自動の表（v1.68.2〜）
   if (u.priv) addPriv(t, u.priv, u.rows, -1);
+  unnoteHand(t, u.mo); // 収支メモのハンド数（v1.71.0〜）
   // 自動で作った記録を消す（付け替え・削除で見つからなければ何もしない）
   for (const r of u.recs || []) {
     const target = recTarget(t, r.who);
@@ -732,6 +737,7 @@ export function resetTable(t) {
   const n = newTable(t.size);
   if (t.rate) n.rate = t.rate;
   if (t.shop) n.shop = { ...t.shop }; // 店舗・レーキも残す（v52〜）
+  if (t.moPre?.length) n.moPre = t.moPre; // 収支を始める前に数えたハンド（v1.71.0〜。収支はリセットしても続く）
   state.table = n;
   return n;
 }

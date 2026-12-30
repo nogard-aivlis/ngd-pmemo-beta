@@ -18,6 +18,7 @@ export const icon = {
   table: svg('<ellipse cx="12" cy="12" rx="6" ry="4.2"/><circle cx="12" cy="4.2" r="1.3"/><circle cx="12" cy="19.8" r="1.3"/><circle cx="3.6" cy="12" r="1.3"/><circle cx="20.4" cy="12" r="1.3"/><circle cx="5.6" cy="6.2" r="1.3"/><circle cx="18.4" cy="6.2" r="1.3"/><circle cx="5.6" cy="17.8" r="1.3"/><circle cx="18.4" cy="17.8" r="1.3"/>'),
   camera: svg('<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.5-2.2h5.4L16.2 7h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/>'),
   // 卓の数字の一覧（行の並んだ表）
+  chart: svg('<path d="M4 4v16h16"/><path d="M7.5 15l4-4.5 3 2.5L20 7"/>'), // 収支（v1.71.0〜）
   stats: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9 4.5v15"/>'),
   // コピー（重なった2枚の紙）
   image: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4 17.5l5-5 4 4 2.5-2.5 4.5 4.5"/>'),

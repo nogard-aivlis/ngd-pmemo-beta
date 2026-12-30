@@ -29,6 +29,7 @@ export const TK = {
   data: tk(`<span class="tk-data">${icon.stats}</span>`),
   held: tk('<span class="tk-hh is-held"><span class="hh-btn"><span>HH</span></span>続き</span>'),
   reset: tk('<span class="tk-reset">リセット</span>'),
+  money: tk(`<span class="mo-btn">${icon.chart}<span>収支</span></span>`),
   size: tk('<span class="tk-size"><span class="on">9人</span><span>10人</span></span>'),
   next: tk('<span class="btn btn-primary tk-next">次へ</span>'),
   back: tk('<span class="btn tk-back">戻る（2/5）</span>'),

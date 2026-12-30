@@ -70,6 +70,7 @@ function tableScreen(t) {
     <header class="page-bar">
       <h1 class="tk-title">計測卓</h1>
       <button class="ic tk-memo" data-act="close" aria-label="メモ（一覧）へ">${icon.notes}</button>
+      <button class="mo-btn" data-act="money">${icon.chart}<span>収支</span></button>
       <button class="tk-reset" data-act="reset">リセット</button>
       <button class="ic tk-sys" data-act="system" aria-label="システム">${icon.gear}</button>
     </header>
@@ -130,6 +131,7 @@ const TIP_DEFS = () => ({
     [TK.reset, 'リセット', '席を全て空席にする。計測した数値は残る'],
     [ico(icon.notes), 'メモ', 'プレイヤーの一覧（メモ）に行く。卓の状態は残り、一覧の左上の卓のアイコンで戻れる。アプリを開くと最初に計測卓が出る。システムの「左右のフリックで切り替え」をオンにすると、卓で左から右へはらっても行ける'],
     [ico(icon.gear), 'システム', 'システム（設定）を開く。'],
+    [TK.money, '収支', '自分の収支の記録。始める（バイイン）・リバイ・終わる（手元のチップ）を入れる。店舗・レート・ハンド数は卓から自動で入る。記録中は経過時間を表示。始めずに「次へ」で計測を進めると、黄色で強調する。途中でレートを変えると、手元のチップを入れて記録を区切れる。プライベート卓では出ない'],
   ] },
   't-clock': { no: 'T2', t: '時刻・ハンド数・席の数', rows: [
     [TK.clock, '時刻', '今の時刻と、今日数えたハンド数'],
@@ -256,7 +258,7 @@ const TABLE_MAP = [
   ['.tk-hands', 't-clock:1'], ['.tk-hh', 't-btns:1,2'], ['.tk-cam', 't-btns:3'], ['.tk-data', 't-btns:4'], ['.tk-dealer-wrap', 't-dealer:1'],
   ['.tk-checks label', 't-checks:1'],
   ['.tk-next', 't-next:1'], ['.tk-back', 't-next:2'],
-  ['.tk-reset', 't-top:1'], ['.tk-size', 't-clock:2'], ['.page-bar [data-ix-act="close"]', 't-top:2'], ['.page-bar [data-ix-act="system"]', 't-top:3'],
+  ['.tk-reset', 't-top:1'], ['.mo-btn', 't-top:4'], ['.tk-size', 't-clock:2'], ['.page-bar [data-ix-act="close"]', 't-top:2'], ['.page-bar [data-ix-act="system"]', 't-top:3'],
 ];
 const MENU_MAP = [
   ['.tk-m-name', 'm-name:1'], ['.tk-m-sub', 'm-name:2'], ['.tk-m-cards', 'm-cards:1'],

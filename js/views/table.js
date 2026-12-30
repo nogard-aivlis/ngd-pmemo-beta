@@ -19,6 +19,8 @@ import { openHHAuto, hhHeld, resumeHH } from './hhAuto.js';
 import { chooseImage, scanTableImage, openConfirm, confirmAllSingle, showDetail } from './tableScan.js';
 import { shopList, setsOf, setRowHTML, openRakeSetForm, addShop } from './rakeSets.js';
 import { openRateForm } from './hhEditor.js';
+import { moneyButtonHTML, openMoney, syncMoney, elapsed } from './money.js';
+import { cur as moneyCur, isStale as moneyStale, moneyAff } from '../money.js';
 
 const collator = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
 
@@ -205,10 +207,11 @@ function pickSheet({ title, sub = '', head = '', hint = '', rows, onPick, onTitl
  * 店舗を選ぶとすぐ卓の店舗になり（座っている人に所属を足す）、その店舗の組が出る。組を押すとレートとレーキが卓に入る。
  * 店舗がなければレートだけ選べる。onChange：卓を保存して描き直す、say：卓のメッセージ
  */
-function shopSheet({ onChange, say }) {
+function shopSheet({ onChange, say, onClose = null }) {
   const added = (n, sh) => { if (n && sh) say(`${n}人に所属「${sh.aff.name}」を足しました`); };
   openSheet({
     cls: 'tk-side',
+    onClose,
     render(el, close) {
       const draw = () => {
         const t = ensureTable();
@@ -799,6 +802,7 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null, 
         if (!el.isConnected) { clearInterval(clockTimer); return; }
         const c = el.querySelector('.tk-clock');
         if (c && c.textContent !== clockText()) c.textContent = clockText();
+        tickMoney();
       }, 10000);
       setTimeout(() => onToggle?.(), 0);
       let ro = null;
@@ -847,6 +851,7 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null, 
           <header class="page-bar">
             <h1 class="tk-title">計測卓</h1>
             <button class="ic tk-memo" data-act="close" aria-label="メモ（一覧）へ">${icon.notes}</button>
+            ${moneyButtonHTML(t)}
             <button class="tk-reset" data-act="reset">リセット</button>
             ${infoButtonHTML('only-narrow', 'table')}
             <button class="ic only-narrow tk-sys ${backupDue() ? 'has-alert' : ''}" data-act="system" aria-label="システム">${icon.gear}</button>
@@ -912,6 +917,35 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null, 
       el.addEventListener('contextmenu', (e) => { if (e.target.closest('.tk-seat')) e.preventDefault(); });
 
       const save = () => { commit(); draw(); };
+
+      // 店舗・レート・レーキのシート。閉じたとき、記録中の収支と違っていれば合わせる（v1.71.0〜。ユーザー指定：どちらから変えても同じにする）
+      const openShop = (after = null) => {
+        const t = ensureTable();
+        const before = { rate: tableRate(t), affId: moneyAff(t), priv: isPrivTable(t) };
+        const old = { shop: t.shop ? { ...t.shop } : null, rate: t.rate ? { ...t.rate } : null, def: state.defaultRateId };
+        const restore = () => {
+          const tt = ensureTable();
+          setTableShop(tt, old.shop?.affId || null);
+          if (tt.shop && old.shop) tt.shop.setId = old.shop.setId;
+          tt.rate = old.rate;
+          state.defaultRateId = old.def;
+        };
+        shopSheet({ onChange: save, say, onClose: () => { syncMoney(moneyCtx, before, restore); after?.(); } });
+      };
+      const moneyCtx = { onChange: save, openShop };
+      // 経過時間を書き直す。終わらないまま日付が変わっていたら、1日に1回だけ知らせる（v1.71.0〜。ユーザー指定）
+      const tickMoney = () => {
+        const c = moneyCur();
+        const n = el.querySelector('.mo-el');
+        if (n && c) { const x = elapsed(Date.now() - c.startAt); if (n.textContent !== x) n.textContent = x; }
+        if (!c || !moneyStale()) return;
+        if (n) draw(); // 「収支を終わる」のボタンに替える
+        if (c.asked === ensureTable().day || document.querySelectorAll('#modal-root .overlay').length > 1) return;
+        c.asked = ensureTable().day;
+        commit();
+        openMoney(moneyCtx);
+      };
+      setTimeout(tickMoney, 400);
 
       /**
        * ハンドを記録（v56〜。ユーザー指定）：席の人の、選んだハンドの自動の記録（RFI・cc・3bet など）にハンドを入れる
@@ -1261,8 +1295,9 @@ export function openTable({ onToggle, scan: scanBlob = null, openDetail = null, 
           case 'rate':
           case 'shop':
             // 店舗・レート・レーキ（v52〜。レートのボタンも同じシート。店舗がなければレートだけ選べる）
-            shopSheet({ onChange: save, say });
+            openShop();
             break;
+          case 'money': closePad(); openMoney(moneyCtx); break; // 収支メモ（v1.71.0〜）
           case 'board':
             openCardPicker({
               title: 'ボード', min: 0, max: 5, selected: t.board,

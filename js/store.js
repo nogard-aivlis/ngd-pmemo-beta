@@ -77,6 +77,14 @@ export const PF_LABEL = { o: 'オリジナル', c: 'コーラー' };
    history:      [{ day:'YYYY-MM-DD', playerId, at }],  // 同じ日・同じ人は1件
    me:    { name, stats, appNames },   // 自分（計測卓で自分も数える。stats はプレイヤーと同じ形。appNames はプレイヤーと同じ）
    table: 計測卓の状態（js/track.js の newTable() を参照。営業日が変わったら作り直す） | null
+   money: 収支メモ（v1.71.0〜。ユーザー指定。計算は js/money.js、画面は js/views/money.js） = {
+     list: [{ id, day（始めた営業日）, startAt, endAt, mins, affId, shop（店舗の名前のコピー）, rate:{sb,bb,ante} | null, k（1-2 換算の倍率）,
+              buys:[{ id, at, v }]（最初がバイイン、あとはリバイ）, out（回収）, net（収支。入れたチップの額のまま）, hands, from?（レートが変わって区切ったとき、前の記録の id） }],
+     cur:  記録中 { id, startAt, affId, shop, rate, buys, hands, lastAt（最後の「次へ」）, base?, from?, asked? } | null,
+     base: { affId: { sb, bb } }（手で決めた店の最低レート。ないときは店舗の組などから自動）,
+     buyBb: 前回のバイイン（bb） | null,
+     off:  「今日は記録しない」にした営業日 | null
+   },
    settings: { dayStartHour, tagFilter:[tagId...], lastBackupAt, backupNotify,
                rangeView:'flat'|'step'|'tilt'（統合レンジ表の表示：平面・段差・斜め）,
                markSize:10〜14（計測卓の分割マーカーの丸の大きさ px。v55〜）,
@@ -159,6 +167,29 @@ function cleanPrivDays(list) {
   return out.slice(0, PRIV_DAYS_MAX);
 }
 
+/** 収支メモを整える（v1.71.0〜。ない・壊れているものは空。記録は収支の額があるものだけ残す） */
+export function cleanMoney(m) {
+  const o = m && typeof m === 'object' ? m : {};
+  const n = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const rate = (r) => (n(r?.bb) > 0 ? { sb: n(r.sb) || 0, bb: n(r.bb), ante: n(r.ante) || 0 } : null);
+  const buys = (l) => (Array.isArray(l) ? l : []).filter((b) => b && n(b.v) != null).map((b) => ({ id: b.id || uid('y'), at: n(b.at), v: n(b.v) }));
+  const list = [];
+  for (const r of Array.isArray(o.list) ? o.list : []) {
+    if (!r || typeof r !== 'object' || n(r.net) == null || !/^\d{4}-\d{2}-\d{2}$/.test(r.day || '')) continue;
+    list.push({ ...r, id: r.id || uid('m'), startAt: n(r.startAt), endAt: n(r.endAt), mins: n(r.mins), affId: r.affId || null, shop: typeof r.shop === 'string' ? r.shop : '',
+      rate: rate(r.rate), k: n(r.k) > 0 ? n(r.k) : 1, buys: buys(r.buys), out: n(r.out), net: n(r.net), hands: n(r.hands) });
+  }
+  let cur = null;
+  const c = o.cur;
+  if (c && typeof c === 'object' && n(c.startAt) && rate(c.rate) && buys(c.buys).length) {
+    cur = { ...c, id: c.id || uid('m'), startAt: n(c.startAt), affId: c.affId || null, shop: typeof c.shop === 'string' ? c.shop : '', rate: rate(c.rate), buys: buys(c.buys), hands: n(c.hands) || 0, lastAt: n(c.lastAt) };
+    cur.buys.forEach((b) => { if (b.at == null) b.at = cur.startAt; });
+  }
+  const base = {};
+  for (const [id, r] of Object.entries(o.base && typeof o.base === 'object' ? o.base : {})) if (n(r?.bb) > 0) base[id] = { sb: n(r.sb) || 0, bb: n(r.bb) };
+  return { list, cur, base, buyBb: n(o.buyBb) > 0 ? n(o.buyBb) : null, off: typeof o.off === 'string' ? o.off : null };
+}
+
 /**
  * 計測卓の色（v1.64.3〜。ユーザー指定）：テーブル・プレイヤー（席）・ディーラー。システムの計測卓タブで選ぶ。
  * 値は [id, 名前]。色そのものは CSS（html の data-tk-felt・data-tk-seat・data-tk-dealer）で決める。
@@ -193,6 +224,7 @@ export function defaultState() {
     me: { name: '自分', stats: {}, appNames: [] },
     table: null,
     privDays: [],
+    money: { list: [], cur: null, base: {}, buyBb: null, off: null },
     settings: { dayStartHour: 5, tagFilter: [], lastBackupAt: null, backupNotify: false, rangeView: 'flat', markSize: 12, listScale: 100, handsMax: 8, fadeMonths: 1, tkColor: { ...TK_COLOR_DEF }, flick: false, dtTab: 'rfi', autoMin: 20 },
   };
 }
@@ -477,6 +509,7 @@ export function migrate(raw) {
   ensurePriv(s); // v1.64.0：店舗のプライベート（同じく、なければ足す）
   s.privDays = cleanPrivDays(s.privDays); // v1.64.0：プライベート卓の日付ごとの数字
   s.rakeSets = cleanRakeSets(s.rakeSets, s.affiliations); // v52：店舗・レート・レーキの組
+  s.money = cleanMoney(raw?.money); // v1.71.0：収支メモ
   return s;
 }
 
