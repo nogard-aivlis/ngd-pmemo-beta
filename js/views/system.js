@@ -15,6 +15,7 @@ import { backupDue, syncBackupNotice, setBackupNotify, notifySupported, BACKUP_D
 import { infoButtonHTML } from './info.js';
 import { appNamesHTML, addAppName, removeAppName } from './appNames.js';
 import { statRates, statLineText, statsTableHTML, myName, privDayRows, privDayLabel, privExportText, privSheetText } from '../track.js';
+import { openMoneyReport } from './moneyReport.js';
 import { setShopList, setsOf, setRowHTML, openRakeSetForm } from './rakeSets.js';
 
 const up = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
@@ -63,6 +64,7 @@ export function sysBodyHTML(tab, { privDay = null } = {}) {
     base: () => `${betaGroupHTML()}
     <div class="sys-group">
       <button class="sys-row" data-act="me"><span>自分<small>${statRates(state.me.stats).hands ? `VPIP ${statLineText(statRates(state.me.stats))}` : '計測卓の自分の数字'}</small></span><em>${esc(myName())}</em>${icon.chevron}</button>
+      <button class="sys-row" data-act="money"><span>収支の記録<small>累計・年ごと・グラフ</small></span>${icon.chevron}</button>
     </div>
     <div class="sys-group">
       <button class="sys-row" data-act="tags"><span>タグの編集</span><em>${state.tags.length}件</em>${icon.chevron}</button>
@@ -227,6 +229,7 @@ export function openSystem({ tab = 'base', onClose = null } = {}) {
       case 'beta-copy': copyFromProd(draw); break;
       case 'undo-replace': undoPrev(draw); break;
       case 'me': openMe(draw); break;
+      case 'money': openMoneyReport(); break; // 収支メモの確認画面（v1.71.0〜）
       case 'sys-tab':
         if (b.dataset.tab === sysTab) return;
         sysTab = b.dataset.tab;

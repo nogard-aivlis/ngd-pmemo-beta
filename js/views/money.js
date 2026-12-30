@@ -15,10 +15,10 @@ const hm = (at) => { const d = new Date(at); return `${d.getHours()}:${pad2(d.ge
 /** 時刻（今日の営業日でなければ日付も） */
 const when = (at) => { const d = new Date(at); return `${businessDay(d) === businessDay() ? '' : `${d.getMonth() + 1}/${d.getDate()} `}${hm(at)}`; };
 export const elapsed = (ms) => { const m = Math.max(0, Math.floor(ms / MIN)); return `${Math.floor(m / 60)}:${pad2(m % 60)}`; };
-const num = (v) => v.toLocaleString('ja-JP');
+export const num = (v) => v.toLocaleString('ja-JP');
 const r1 = (v) => (Math.round(Math.abs(v) * 10) / 10).toLocaleString('ja-JP');
-const signed = (v) => (Math.abs(v) < 0.05 ? '±0' : `${v < 0 ? '−' : '+'}${r1(v)}`);
-const tone = (v) => (Math.abs(v) < 0.05 ? '' : v < 0 ? 'is-neg' : 'is-pos');
+export const signed = (v) => (Math.abs(v) < 0.05 ? '±0' : `${v < 0 ? '−' : '+'}${r1(v)}`);
+export const tone = (v) => (Math.abs(v) < 0.05 ? '' : v < 0 ? 'is-neg' : 'is-pos');
 const bbOf = (v, rate) => `${r1(v / rate.bb)}bb`;
 
 /** 計測卓の上の帯のボタン（リセットの左。ユーザーが B 案を選択）。プライベート卓は、記録中でなければ出さない（ユーザー指定） */
@@ -32,9 +32,9 @@ export function moneyButtonHTML(t) {
 }
 
 /** シートの共通部分：data-act のボタンを受けて描き直す */
-function sheet({ cls = '', onClose, html, act }) {
+export function sheet({ side = true, onClose, html, act }) {
   return openSheet({
-    cls: `tk-side mo-sheet ${cls}`, onClose,
+    cls: `${side ? 'tk-side ' : ''}mo-sheet`, onClose, // side：広い画面で卓の上に出す（確認画面からは左の画面の中）
     render(el, close) {
       const draw = () => { el.innerHTML = `<div class="sheet-grip"></div>${html()}`; };
       draw();
@@ -47,19 +47,22 @@ function sheet({ cls = '', onClose, html, act }) {
 }
 /** 数字ボタンで額の文字を変える（先頭の 0 は1つだけ） */
 const press = (v, k) => (k === 'BS' ? v.slice(0, -1) : (v + k).replace(/^0+(?=\d)/, '').slice(0, MAX_LEN));
-const disp = (v, rate, { on = true, act = '', label = '' } = {}) => `<${act ? 'button' : 'div'} class="mo-disp ${on ? 'is-on' : ''}" ${act ? `data-act="${act}" aria-label="${label}"` : ''}><small>${v === '' ? '' : bbOf(Number(v), rate)}</small><b>${v === '' ? '<span>数字を入力</span>' : num(Number(v))}</b></${act ? 'button' : 'div'}>`;
+const disp = (v, rate, { on = true, act = '', label = '' } = {}) => `<${act ? 'button' : 'div'} class="mo-disp ${on ? 'is-on' : ''}" ${act ? `data-act="${act}" aria-label="${label}"` : ''}><small>${v === '' || !rate ? '' : bbOf(Number(v), rate)}</small><b>${v === '' ? '<span>数字を入力</span>' : num(Number(v))}</b></${act ? 'button' : 'div'}>`;
 
-/** 額を1つ入れる。戻り値：額 | 'del'（消す） | null（やめた） */
-function askAmount({ title, rate, value = '', del = '' }) {
+/** 額を1つ入れる。戻り値：額 | 'del'（消す） | null（やめた）。zero：0 も入れられる、sign：＋／− を選べる（収支） */
+export function askAmount({ title, rate = null, value = '', del = '', zero = false, sign = false, side = true }) {
   return new Promise((resolve) => {
-    let v = value ? String(value) : '', out = null, fresh = true;
+    let neg = sign && Number(value) < 0;
+    let v = value || (zero && value === 0) ? String(Math.abs(value)) : '', out = null, fresh = true;
     sheet({
+      side,
       onClose: () => resolve(out),
-      html: () => `<h2 class="sheet-title">${esc(title)}</h2>${disp(v, rate)}${numpadHTML()}
-        <div class="mo-foot">${del ? `<button class="btn mo-del" data-act="del">${esc(del)}</button>` : ''}<button class="btn" data-act="close">やめる</button><button class="btn btn-primary" data-act="ok" ${Number(v) > 0 ? '' : 'disabled'}>OK</button></div>`,
+      html: () => `<h2 class="sheet-title">${esc(title)}</h2>${sign ? `<div class="mo-grid"><button class="mo-t ${neg ? '' : 'on'}" data-act="plus">＋ 勝ち</button><button class="mo-t ${neg ? 'on' : ''}" data-act="minus">− 負け</button></div>` : ''}${disp(v, rate)}${numpadHTML()}
+        <div class="mo-foot">${del ? `<button class="btn mo-del" data-act="del">${esc(del)}</button>` : ''}<button class="btn" data-act="close">やめる</button><button class="btn btn-primary" data-act="ok" ${Number(v) > 0 || (zero && v !== '') ? '' : 'disabled'}>OK</button></div>`,
       act: (b, { draw, close }) => {
+        if (b.dataset.act === 'plus' || b.dataset.act === 'minus') { neg = b.dataset.act === 'minus'; draw(); return; }
         if (b.dataset.np) { v = press(fresh && b.dataset.np !== 'BS' ? '' : v, b.dataset.np); fresh = false; draw(); return; }
-        if (b.dataset.act === 'ok') out = Number(v);
+        if (b.dataset.act === 'ok') out = neg && Number(v) ? -Number(v) : Number(v);
         if (b.dataset.act === 'del') out = 'del';
         close();
       },
@@ -121,6 +124,9 @@ export function openMoney(ctx) {
   else openNow(ctx);
 }
 
+/** 確認画面を開く（シートを閉じてから。広い画面では左の画面） */
+const openReport = () => import('./moneyReport.js').then((m) => m.openMoneyReport());
+
 const whereHTML = (shop, rate, act = '') => `<${act ? `button data-act="${act}"` : 'div'} class="mo-where"><b>${shop ? esc(shop) : '店舗 ?'}</b>${esc(rateLabel(rate))}${act ? '<span>変える ›</span>' : ''}</${act ? 'button' : 'div'}>`;
 
 /** 前回の記録の1行 */
@@ -148,7 +154,7 @@ function openStart(ctx) {
         <div class="mo-lbl">バイイン（押すとすぐ開始）</div>
         <div class="mo-grid">${list.map((x, k) => { const v = Math.round(x * rate.bb); return `<button class="mo-amt ${k ? '' : 'on'}" data-act="buy" data-v="${v}">${num(v)}<small>${!k && last ? '前回と同じ・' : ''}${bbOf(v, rate)}</small></button>`; }).join('')}<button class="mo-amt" data-act="buy-other">ほかの額<small>数字で入力</small></button></div>
         ${lastHTML()}
-        ${needStart(t, isPrivTable(t)) ? '<button class="btn btn-block" data-act="off">今日は記録しない</button>' : ''}`;
+        <div class="mo-foot"><button class="btn" data-act="report">記録を見る</button>${needStart(t, isPrivTable(t)) ? '<button class="btn" data-act="off">今日は記録しない</button>' : ''}</div>`;
     },
     act: async (b, { draw, close }) => {
       const start = (amount) => {
@@ -171,6 +177,7 @@ function openStart(ctx) {
           break;
         case 'buy': start(Number(b.dataset.v)); break;
         case 'buy-other': { const v = await askAmount({ title: 'バイイン', rate: tableRate(ensureTable()) }); if (v) start(v); break; }
+        case 'report': close(); openReport(); break;
         case 'off': state.money.off = businessDay(); ctx.onChange(); close(); break;
       }
     },
@@ -183,11 +190,11 @@ function openNow(ctx) {
       const c = cur();
       const add = [100, 50].map((x) => Math.round(x * c.rate.bb));
       return `<h2 class="sheet-title">収支<small class="tk-m-sub">${esc([c.shop, rateLabel(c.rate)].filter(Boolean).join(' '))}</small></h2>
-        <div class="mo-big"><div>時間<b>${elapsed(Date.now() - c.startAt)}</b></div><div>ハンド<b>${c.hands}</b></div><div>投資<b>${num(invested(c))}<small>${bbOf(invested(c), c.rate)}</small></b></div></div>
+        <div class="mo-big"><button data-act="start-at">時間 ${icon.pen}<b>${elapsed(Date.now() - c.startAt)}</b></button><div>ハンド<b>${c.hands}</b></div><div>投資<b>${num(invested(c))}<small>${bbOf(invested(c), c.rate)}</small></b></div></div>
         <div class="mo-lbl">リバイ（押すとすぐ足す）</div>
         <div class="mo-grid is-3">${add.map((v, k) => `<button class="mo-amt ${k ? '' : 'on'}" data-act="add" data-v="${v}">＋${num(v)}<small>${bbOf(v, c.rate)}</small></button>`).join('')}<button class="mo-amt" data-act="add-other">ほかの額<small>数字で入力</small></button></div>
         <div class="mo-buys">${c.buys.map((x, k) => `<button data-act="edit" data-id="${x.id}"><span>${when(x.at)}</span>${k ? 'リバイ' : c.from ? '始めのチップ' : 'バイイン'}<b>${num(x.v)}</b>${icon.pen}</button>`).join('')}</div>
-        <div class="mo-foot"><button class="btn" data-act="start-at">始めた時刻を直す</button><button class="btn" data-act="shop">レートを変える</button></div>
+        <div class="mo-foot"><button class="btn" data-act="report">記録を見る</button><button class="btn" data-act="shop">レートを変える</button></div>
         <div class="mo-foot"><button class="btn mo-del" data-act="drop">取り消す</button><button class="btn btn-primary mo-wide" data-act="end">終わる</button></div>`;
     },
     act: async (b, { draw, close }) => {
@@ -213,6 +220,7 @@ function openNow(ctx) {
           ctx.onChange(); draw();
           break;
         }
+        case 'report': close(); openReport(); break;
         case 'shop': close(); ctx.openShop(); break;
         case 'drop':
           if (await confirmDialog({ title: 'この収支を取り消しますか？', message: '始めた時刻・バイイン・リバイの記録を消します。前の記録は残ります。', okText: '取り消す', cancelText: 'やめる', danger: true, cls: 'tk-side' })) { state.money.cur = null; ctx.onChange(); close(); }
@@ -224,12 +232,13 @@ function openNow(ctx) {
 }
 
 /** 店の最低レートを選ぶ（実値の換算に使う） */
-function askBase(c, now) {
+export function askBase(c, now, { side = true } = {}) {
   return new Promise((resolve) => {
     const all = [...state.rates, ...state.rakeSets.filter((e) => e.affId === c.affId).map((e) => e.rate), c.rate, ...(now ? [now] : [])];
     const list = all.filter((r, k) => all.findIndex((x) => +x.sb === +r.sb && +x.bb === +r.bb) === k).sort(compareRate);
     let out = null;
     sheet({
+      side,
       onClose: () => resolve(out),
       html: () => `<h2 class="sheet-title">店の最低レート<small class="tk-m-sub">${esc(c.shop || 'この記録だけ')}</small></h2>
         <p class="mo-note">実値は、この店の最低レートを 1-2 に合わせて換算します（1-1・1-3 はそのまま）。${c.affId ? 'この店の前の記録も計算し直します。' : ''}</p>

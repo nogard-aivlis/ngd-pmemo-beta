@@ -82,6 +82,7 @@ export function endMoney(out, endAt = Date.now()) {
     ...(c.from ? { from: c.from } : {}),
   };
   state.money.list.push(rec);
+  sortMoney();
   state.money.cur = null;
   return rec;
 }
@@ -140,3 +141,53 @@ export const needStart = (t, priv) => !cur() && !priv && pre(t).length > 0 && st
 
 /** 卓の店舗（プライベートは収支に使わない） */
 export const moneyAff = (t) => { const a = t.shop && shopAff(t.shop.affId); return a && !isPrivAff(a) ? a.id : null; };
+
+// ---------- 記録の一覧・集計（確認画面。views/moneyReport.js） ----------
+const keyOf = (r) => r.startAt ?? new Date(`${r.day}T12:00`).getTime();
+/** 記録を始めた順に並べる（同じ時刻は入れた順） */
+export function sortMoney() { state.money.list.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : keyOf(a) - keyOf(b))); }
+/** 1回の収支を、表示の単位で（'r'＝実値、'b'＝bb）。bb でレートがなければ null */
+export const valueOf = (r, unit) => (unit === 'b' ? (r.rate ? r.net / r.rate.bb : null) : r.net * r.k);
+/**
+ * まとめ：{ n, sum, hours, perHour, per100, noRate, noTime, noHands }
+ * 時間・ハンド数・レートがない記録は、その計算からだけ外す（1時間あたりは時間のある記録の収支 ÷ 時間）
+ */
+export function summary(list, unit) {
+  const o = { n: list.length, sum: 0, hours: 0, perHour: null, per100: null, noRate: 0, noTime: 0, noHands: 0 };
+  let sh = 0, s100 = 0, hands = 0;
+  for (const r of list) {
+    if (r.mins > 0) o.hours += r.mins / 60; else o.noTime += 1;
+    if (!(r.hands > 0)) o.noHands += 1;
+    const v = valueOf(r, unit);
+    if (v == null) { o.noRate += 1; continue; }
+    o.sum += v;
+    if (r.mins > 0) sh += v;
+    if (r.hands > 0) { s100 += v; hands += r.hands; }
+  }
+  // bb のときは、レートのない記録の時間を割り算に入れない
+  const h = unit === 'b' ? list.reduce((a, r) => a + (r.rate && r.mins > 0 ? r.mins / 60 : 0), 0) : o.hours;
+  if (h > 0) o.perHour = sh / h;
+  if (hands > 0) o.per100 = (s100 / hands) * 100;
+  return o;
+}
+/** key(r) ごとに分ける（出てきた順）。[[key, 記録の配列], …] */
+export function groupMoney(list, key) {
+  const m = new Map();
+  for (const r of list) { const k = key(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
+  return [...m];
+}
+/** 記録を足す・直す（id があれば置き換え） */
+export function putRecord(rec) {
+  const l = state.money.list, i = l.findIndex((r) => r.id === rec.id);
+  if (i >= 0) l[i] = rec; else l.push(rec);
+  sortMoney();
+}
+export function removeRecord(id) { state.money.list = state.money.list.filter((r) => r.id !== id); }
+/** 営業日と「HH:MM」から時刻にする（日付の切り替え時刻より前は、次の日の未明）。after があれば、それより後になるように1日ずらす */
+export function dayTime(day, hhmm, after = null) {
+  const [y, m, d] = day.split('-').map(Number), [h, mi] = hhmm.split(':').map(Number);
+  const at = new Date(y, m - 1, d, h, mi);
+  if (h < state.settings.dayStartHour) at.setDate(at.getDate() + 1);
+  if (after != null && at.getTime() <= after) at.setDate(at.getDate() + 1);
+  return at.getTime();
+}

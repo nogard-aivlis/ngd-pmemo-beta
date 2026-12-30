@@ -83,7 +83,9 @@ export const PF_LABEL = { o: 'オリジナル', c: 'コーラー' };
      cur:  記録中 { id, startAt, affId, shop, rate, buys, hands, lastAt（最後の「次へ」）, base?, from?, asked? } | null,
      base: { affId: { sb, bb } }（手で決めた店の最低レート。ないときは店舗の組などから自動）,
      buyBb: 前回のバイイン（bb） | null,
-     off:  「今日は記録しない」にした営業日 | null
+     off:  「今日は記録しない」にした営業日 | null,
+     unit: 'r'（実値） | 'b'（bb）（確認画面の表示）
+     list は始めた順（sortMoney）。後から足した記録・取り込んだ記録は startAt・mins・rate・hands・out が null のことがある
    },
    settings: { dayStartHour, tagFilter:[tagId...], lastBackupAt, backupNotify,
                rangeView:'flat'|'step'|'tilt'（統合レンジ表の表示：平面・段差・斜め）,
@@ -187,7 +189,7 @@ export function cleanMoney(m) {
   }
   const base = {};
   for (const [id, r] of Object.entries(o.base && typeof o.base === 'object' ? o.base : {})) if (n(r?.bb) > 0) base[id] = { sb: n(r.sb) || 0, bb: n(r.bb) };
-  return { list, cur, base, buyBb: n(o.buyBb) > 0 ? n(o.buyBb) : null, off: typeof o.off === 'string' ? o.off : null };
+  return { list, cur, base, buyBb: n(o.buyBb) > 0 ? n(o.buyBb) : null, off: typeof o.off === 'string' ? o.off : null, unit: o.unit === 'b' ? 'b' : 'r' };
 }
 
 /**
@@ -224,7 +226,7 @@ export function defaultState() {
     me: { name: '自分', stats: {}, appNames: [] },
     table: null,
     privDays: [],
-    money: { list: [], cur: null, base: {}, buyBb: null, off: null },
+    money: { list: [], cur: null, base: {}, buyBb: null, off: null, unit: 'r' },
     settings: { dayStartHour: 5, tagFilter: [], lastBackupAt: null, backupNotify: false, rangeView: 'flat', markSize: 12, listScale: 100, handsMax: 8, fadeMonths: 1, tkColor: { ...TK_COLOR_DEF }, flick: false, dtTab: 'rfi', autoMin: 20 },
   };
 }
