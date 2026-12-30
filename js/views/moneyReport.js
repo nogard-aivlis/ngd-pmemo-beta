@@ -1,6 +1,6 @@
 // 収支メモの確認画面（v1.71.0〜。ユーザー指定）：累計・年ごとの収支、グラフ、表、記録を直す・後から足す
 // 計算は js/money.js。開く所は、計測卓の収支のシートの「記録を見る」と、システム →「基本」→「収支の記録」
-import { state, commit, businessDay, uid, affName } from '../store.js';
+import { state, commit, businessDay, uid, affName, normName } from '../store.js';
 import { esc, rateLabel, compareRate } from '../format.js';
 import { openSheet, confirmDialog, toast } from '../ui.js';
 import { icon } from '../icons.js';
@@ -9,6 +9,7 @@ import { openRateForm } from './hhEditor.js';
 import { setShopList } from './rakeSets.js';
 import { sameRate, baseRate, denomOf, setBaseRate, valueOf, summary, groupMoney, putRecord, removeRecord, dayTime, invested } from '../money.js';
 import { askAmount, askBase, signed, tone, num } from './money.js';
+import { openMoneyImport } from './moneyImport.js';
 
 const PAGE = 20; // 記録の一覧に一度に出す数
 const DAY = 864e5;
@@ -28,7 +29,7 @@ export function openMoneyReport() {
       el.innerHTML = `
         <header class="page-bar">
           <button class="ic" data-act="close" aria-label="戻る">${icon.back}</button>
-          <h1>収支</h1>
+          <h1 class="mr-title">収支</h1>
           <span class="mr-seg" id="mr-unit" role="group" aria-label="単位"></span>
           ${infoButtonHTML('', 'etc')}
           <button class="ic" data-act="new" aria-label="記録を足す">${icon.plus}</button>
@@ -151,6 +152,14 @@ export function openMoneyReport() {
       };
       body.addEventListener('pointerdown', onPoint);
       body.addEventListener('pointermove', onPoint);
+
+      // 題「収支」の長押しで hare3 の取り込み（開発者だけ＝システムの「自分」の名前が「ノガード」のときだけ開く。説明にも書かない。ユーザー指定）
+      const title = el.querySelector('.mr-title');
+      let hold = null;
+      const off = () => clearTimeout(hold);
+      title.addEventListener('pointerdown', () => { off(); if (normName(state.me.name) === normName('ノガード')) hold = setTimeout(() => openMoneyImport(draw), 800); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((k) => title.addEventListener(k, off));
+      title.addEventListener('contextmenu', (e) => e.preventDefault());
 
       draw();
       el.addEventListener('click', (e) => {

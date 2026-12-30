@@ -65,6 +65,7 @@ const FILES = [
   'js/views/table.js',
   'js/views/money.js',
   'js/views/moneyReport.js',
+  'js/views/moneyImport.js',
   'js/views/rakeSets.js',
   'js/ocr.js',
   'js/views/appNames.js',
@@ -145,4 +146,4 @@ self.addEventListener('notificationclick', (e) => {
   );
 });
 
-// テスト用の配信：12/30 11:27
+// テスト用の配信：12/30 11:48

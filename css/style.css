@@ -1859,3 +1859,10 @@ body.tk-wide .overlay.wn-overlay:not(.tk-overlay):not(.tk-side) { right: 0; }
 .mf-num { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #46505f; background: #0f1318; font-size: 17px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .mf-num.is-none { font-size: 14px; font-weight: 400; color: var(--muted); }
 .mf-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* hare3 の収支の取り込み（v1.71.0〜。開発者だけ。views/moneyImport.js） */
+.mr-title { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mi-text { display: block; width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #46505f; background: #0f1318; color: var(--text); font-size: 16px; line-height: 1.5; resize: vertical; }
+.btn.mi-file { display: flex; align-items: center; justify-content: center; width: 100%; margin: 10px 0 14px; cursor: pointer; }
+.mi-bad { border-color: #ffc23d; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; } .mi-bad b { color: #ffc23d; }
+.mi-skip { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 10px; font-size: 14px; } .mi-skip input { width: 20px; height: 20px; flex: none; }
+#mi-out .btn-block { margin-bottom: 14px; }
